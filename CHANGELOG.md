@@ -211,6 +211,16 @@
     without the file. Before, it stored only the answer.
 - A continuation whose `prompt` holds only spaces no longer fails in server.py with `UnboundLocalError`
   (`estimate_tokens` was imported only when the turn had text).
+- A direct `clink` continuation (no server.py) sends the CLI the conversation history (#54). Before, the CLI got
+  only the new prompt. MCP clients always go through server.py, so this affects in-process callers only.
+  - `clink` builds the history from the turns before the new one, as server.py does, and the CLI gets the same
+    prompt as on the server path: the history, `=== NEW USER INPUT ===`, the prompt, the follow-up instructions,
+    then the `prompt.txt` text.
+  - The history is sized as server.py sizes it for a `clink` thread: for the preferred model of the `clink`
+    category, or for the `_model_context` that the caller passes.
+  - `embedded_files`, `omitted_files` and `dropped_turns` report the history. Files in `absolute_file_paths` stay
+    references that the CLI reads.
+  - A thread that is not found gives the prompt without history, as on the direct `chat` path.
 
 ### Documentation
 

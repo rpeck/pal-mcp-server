@@ -205,12 +205,22 @@ class CLinkTool(SimpleTool):
         system_prompt_text = role_config.prompt_path.read_text(encoding="utf-8")
         include_system_prompt = not self._use_external_system_prompt(client_config)
 
+        # A direct continuation (no server.py) builds the conversation history here, as server.py does (issue #54)
+        continuation_context = None
+        if continuation_id and not self._continuation_prepared_by_server():
+            try:
+                continuation_context = self._build_direct_continuation_context(continuation_id)
+            except Exception as exc:
+                logger.exception("Failed to build the clink conversation history")
+                self._raise_tool_error(f"Failed to build the conversation history: {exc}")
+
         try:
             prompt_text = await self._prepare_prompt_for_role(
                 request,
                 role_config,
                 system_prompt=system_prompt_text,
                 include_system_prompt=include_system_prompt,
+                continuation_context=continuation_context,
             )
         except Exception as exc:
             if str(exc).startswith("MCP_SIZE_CHECK:"):
@@ -302,11 +312,15 @@ class CLinkTool(SimpleTool):
         *,
         system_prompt: str,
         include_system_prompt: bool,
+        continuation_context: tuple[str, str] | None = None,
     ) -> str:
         """Load the role prompt and assemble the final user message."""
         self._active_system_prompt = system_prompt
         try:
-            user_content = self.handle_prompt_file_with_fallback(request).strip()
+            user_content = self.handle_prompt_file_with_fallback(request)
+            if continuation_context is not None:
+                user_content = self._direct_continuation_request(request, *continuation_context)
+            user_content = user_content.strip()
             guidance = self._agent_capabilities_guidance()
             file_section = self._format_file_references(self.get_request_files(request))
 
@@ -322,6 +336,67 @@ class CLinkTool(SimpleTool):
             return "\n\n".join(sections)
         finally:
             self._active_system_prompt = ""
+
+    def _build_direct_continuation_context(self, continuation_id: str) -> tuple[str, str] | None:
+        """
+        Build the conversation history of a direct continuation, as server.reconstruct_thread_context does (issue #54).
+
+        The history holds the turns before this one: the user's new turn waits in `_pending_user_turn` until the CLI
+        answers (issue #49). The ContextReport records the history files and the dropped turns. Returns the history
+        ("" for a thread with no turns) and the follow-up instructions, or None when the thread is not found: the
+        CLI then gets the prompt as is, as on the direct SimpleTool path.
+        """
+        from server import get_follow_up_instructions
+        from utils.conversation_memory import build_conversation_history, get_thread
+
+        thread_context = get_thread(continuation_id)
+        if not thread_context:
+            logger.warning(f"Thread {continuation_id} not found, preparing prompt normally")
+            return None
+
+        if self._model_context is None:
+            self._model_context = self._history_model_context()
+        conversation_history, _ = build_conversation_history(
+            thread_context, self._model_context, report=self._context_report
+        )
+        return conversation_history, get_follow_up_instructions(len(thread_context.turns))
+
+    def _history_model_context(self):
+        """
+        The model context that sizes the history of a direct continuation.
+
+        clink calls no model, so server.reconstruct_thread_context sizes its history for the preferred model of
+        clink's category, else the first available model. The direct path uses the same model.
+        """
+        from providers.registry import ModelProviderRegistry
+        from utils.model_context import ModelContext
+
+        try:
+            model_name = ModelProviderRegistry.get_preferred_fallback_model(self.get_model_category())
+        except Exception:
+            logger.debug("Unable to resolve the preferred model for the clink history", exc_info=True)
+            available_models = ModelProviderRegistry.get_available_model_names()
+            if not available_models:
+                raise ValueError(
+                    "Conversation continuation failed: no available models detected for context reconstruction."
+                )
+            model_name = available_models[0]
+        return ModelContext(model_name)
+
+    def _direct_continuation_request(self, request: CLinkRequest, conversation_history: str, follow_up: str) -> str:
+        """
+        The user request of a direct continuation, in the layout of the server path (issue #54).
+
+        On a continuation, server.py puts the history, NEW USER INPUT, the prompt and the follow-up instructions in
+        the prompt field, and handle_prompt_file_with_fallback adds the prompt.txt text after it. The direct path
+        gives the CLI the same text.
+        """
+        user_content = f"{self.get_request_prompt(request)}\n\n{follow_up}"
+        if conversation_history:
+            user_content = f"{conversation_history}\n\n=== NEW USER INPUT ===\n{user_content}"
+        if self._prompt_file_text:
+            user_content = f"{user_content}\n\n{self._prompt_file_text}"
+        return user_content
 
     def _use_external_system_prompt(self, client: ResolvedCLIClient) -> bool:
         runner_name = (client.runner or client.name).lower()
