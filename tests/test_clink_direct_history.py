@@ -47,14 +47,15 @@ def write_file(directory: Path, name: str, text: str) -> str:
 
 
 class PromptCapturingAgent:
-    """A clink CLI agent that records the prompt it gets, then answers, or fails with `error`."""
+    """A clink CLI agent that records the call it gets, then answers, or fails with `error`."""
 
-    def __init__(self, prompts: list, error: Exception = None):
-        self.prompts = prompts
+    def __init__(self, calls: list, cli_name: str, error: Exception = None):
+        self.calls = calls
+        self.cli_name = cli_name
         self.error = error
 
     async def run(self, **kwargs):
-        self.prompts.append(kwargs["prompt"])
+        self.calls.append({**kwargs, "cli_name": self.cli_name})
         if self.error:
             raise self.error
         return AgentOutput(
@@ -85,8 +86,7 @@ def clink_arguments(thread_id: str, **extra) -> dict:
 
 async def run_clink(monkeypatch, arguments: dict, through_server: bool, provider=None, error: Exception = None):
     """Call clink with a fake CLI. Returns the tool output (None on an error) and the prompt that the CLI got."""
-    prompts: list = []
-    monkeypatch.setattr("tools.clink.create_agent", lambda client: PromptCapturingAgent(prompts, error))
+    calls = fake_cli(monkeypatch, error)
     provider = provider or create_mock_provider()
     with patch.object(ModelProviderRegistry, "get_provider_for_model", return_value=provider):
         if error:
@@ -100,8 +100,15 @@ async def run_clink(monkeypatch, arguments: dict, through_server: bool, provider
             output = json.loads((await handle_call_tool("clink", arguments))[0].text)
         else:
             output = json.loads((await CLinkTool().execute(arguments))[0].text)
-    assert len(prompts) == 1
-    return output, prompts[0]
+    assert len(calls) == 1
+    return output, calls[0]["prompt"]
+
+
+def fake_cli(monkeypatch, error: Exception = None) -> list:
+    """Replace the CLI with PromptCapturingAgent. Returns the list of the calls it gets."""
+    calls: list = []
+    monkeypatch.setattr("tools.clink.create_agent", lambda client: PromptCapturingAgent(calls, client.name, error))
+    return calls
 
 
 def assert_history_once_before_the_request(prompt: str, request: str = SECOND_PROMPT) -> None:
@@ -115,13 +122,11 @@ def assert_history_once_before_the_request(prompt: str, request: str = SECOND_PR
 
 class TestDirectContinuationHistory:
     @pytest.mark.asyncio
-    async def test_cli_prompt_holds_the_history_once_before_the_request(self, monkeypatch):
+    async def test_history_and_request_stay_in_the_user_request_section(self, monkeypatch):
         thread_id = clink_thread()
 
         _, prompt = await run_clink(monkeypatch, clink_arguments(thread_id), through_server=False)
 
-        assert_history_once_before_the_request(prompt)
-        # The history and the request stay in the user request section, in front of the closing line
         assert prompt.index("=== USER REQUEST ===") < prompt.index(CONVERSATION_HISTORY_HEADER)
         assert prompt.index(SECOND_PROMPT) < prompt.index("Provide your response below")
 
@@ -173,6 +178,7 @@ class TestDirectContinuationHistory:
         _, server_prompt = await run_clink(
             monkeypatch, dict(arguments), through_server=True, error=CLIAgentError("CLI_DOWN_MARK")
         )
+        assert len(get_thread(thread_id).turns) == 2
         _, direct_prompt = await run_clink(monkeypatch, dict(arguments), through_server=False)
 
         assert direct_prompt == server_prompt
@@ -190,14 +196,48 @@ class TestDirectContinuationHistory:
         assert prompt.count(FOLLOW_UP_MARK) == 1
 
     @pytest.mark.asyncio
-    async def test_unknown_thread_sends_the_prompt_without_history(self, monkeypatch):
-        """As the direct SimpleTool path does: a thread that is not found gives the prompt as is."""
-        _, prompt = await run_clink(
-            monkeypatch, clink_arguments("00000000-0000-4000-8000-000000000000"), through_server=False
-        )
+    async def test_unknown_thread_gives_the_server_error(self, monkeypatch):
+        """As on the server path: a thread that is not found is an error, and the CLI does not run."""
+        calls = fake_cli(monkeypatch)
 
-        assert CONVERSATION_HISTORY_HEADER not in prompt
-        assert prompt.count(SECOND_PROMPT) == 1
+        with pytest.raises(ToolExecutionError) as raised:
+            await CLinkTool().execute(clink_arguments("00000000-0000-4000-8000-000000000000"))
+
+        assert "was not found or has expired" in json.loads(raised.value.payload)["content"]
+        assert calls == []
+
+    @pytest.mark.asyncio
+    async def test_no_available_model_is_an_error(self, monkeypatch):
+        """With no provider, server.py cannot size the history: the call fails, and the CLI does not run."""
+        thread_id = clink_thread()
+        calls = fake_cli(monkeypatch)
+
+        with (
+            patch.object(ModelProviderRegistry, "get_provider_for_model", return_value=None),
+            patch.object(ModelProviderRegistry, "get_available_model_names", return_value=[]),
+            pytest.raises(ToolExecutionError),
+        ):
+            await CLinkTool().execute(clink_arguments(thread_id))
+
+        assert calls == []
+        assert len(get_thread(thread_id).turns) == 2
+
+    @pytest.mark.asyncio
+    async def test_follow_up_takes_the_cli_role_and_files_of_the_thread(self, monkeypatch, workspace):
+        """As on the server path, the thread's initial_context fills the arguments that a follow-up leaves out."""
+        reference = write_file(workspace, "ref.py", "REF = 1\n")
+        thread_id = create_thread(
+            "clink",
+            {"prompt": FIRST_PROMPT, "cli_name": "codex", "role": "planner", "absolute_file_paths": [reference]},
+        )
+        calls = fake_cli(monkeypatch)
+
+        with patch.object(ModelProviderRegistry, "get_provider_for_model", return_value=create_mock_provider()):
+            await CLinkTool().execute({"prompt": SECOND_PROMPT, "continuation_id": thread_id})
+
+        assert [(call["cli_name"], call["role"].name, call["files"]) for call in calls] == [
+            ("codex", "planner", [reference])
+        ]
 
     @pytest.mark.asyncio
     async def test_stored_turns_are_one_user_turn_then_the_answer(self, monkeypatch):
