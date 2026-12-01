@@ -160,6 +160,37 @@ results and working state.
   caller.
 - The thread stores the user's turn and the answer as for any other call.
 
+### Codex sandbox per role
+
+- The shipped `codex.json` runs every role with `--dangerously-bypass-approvals-and-sandbox`, as before.
+- A role can choose another sandbox with `sandbox`:
+
+  ```json
+  "codereviewer": {
+    "prompt_path": "systemprompts/clink/codex_codereviewer.txt",
+    "role_args": [],
+    "sandbox": "read-only"
+  }
+  ```
+
+  | `sandbox`            | Argument                                     |
+  |----------------------|----------------------------------------------|
+  | (not set)            | the config's arguments, unchanged            |
+  | `read-only`          | `-s read-only`                               |
+  | `workspace-write`    | `-s workspace-write`                         |
+  | `danger-full-access` | `-s danger-full-access`                      |
+  | `bypass`             | `--dangerously-bypass-approvals-and-sandbox` |
+
+- A `sandbox` setting replaces the bypass flag (and its alias `--yolo`) and any `-s` or `--sandbox` from
+  `additional_args` or `role_args`. So PAL never passes the bypass flag and `-s` together. A resumed session gets
+  the same `-s`.
+- Codex checks for a Git repository unless it runs with the bypass flag. To use `-s` in a folder that is not a
+  Git repository, add `--skip-git-repo-check` to the role's `role_args`.
+- A `read-only` sandbox also stops the commands that Codex runs from writing files, for example test caches.
+- Only `codex` has this setting. A `sandbox` in a `gemini` or `claude` role fails to load, and an unknown value
+  fails with the list of values.
+- The shipped `codereviewer` role does not set `sandbox`: its behavior does not change.
+
 ## Usage Examples
 
 **Architecture Planning:**

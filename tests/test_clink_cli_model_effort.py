@@ -203,3 +203,19 @@ async def test_an_agent_without_support_refuses_the_settings(fake_cli):
             role=client.get_role("default"), prompt="hi", files=[], images=[], model="gemini-2.5-pro"
         )
     assert fake_cli.runs() == []
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_on_another_cli_can_clear_the_inherited_model(fake_cli):
+    """A follow-up takes cli_model from the thread's first call; gemini rejects it, and "" clears it."""
+    result = await handle_call_tool("clink", {"prompt": "a", "cli_name": "codex", "cli_model": ALLOWED_MODEL})
+    thread_id = json.loads(result[0].text)["continuation_offer"]["continuation_id"]
+
+    with pytest.raises(ToolExecutionError) as error:
+        await handle_call_tool("clink", {"prompt": "b", "cli_name": "gemini", "continuation_id": thread_id})
+    assert 'can clear it with cli_model: ""' in error_content(error)
+
+    await handle_call_tool(
+        "clink", {"prompt": "b", "cli_name": "gemini", "continuation_id": thread_id, "cli_model": ""}
+    )
+    assert fake_cli.last_run()["program"] == "gemini"

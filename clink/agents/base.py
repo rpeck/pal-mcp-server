@@ -57,6 +57,8 @@ class BaseCLIAgent:
     supports_model = False
     supports_effort = False
     supports_resume = False
+    # The values that a role's `sandbox` may take. Empty: the CLI has no role sandbox setting.
+    sandbox_modes: tuple[str, ...] = ()
 
     def __init__(self, client: ResolvedCLIClient):
         self.client = client
@@ -81,7 +83,7 @@ class BaseCLIAgent:
         _ = (files, images)
         # The runner simply executes the configured CLI command for the selected role.
         command = self._build_command(role=role, system_prompt=system_prompt)
-        command = self._apply_call_settings(command, model=model, effort=effort, session_id=session_id)
+        command = self._apply_call_settings(command, role=role, model=model, effort=effort, session_id=session_id)
         env = self._build_environment()
 
         # Resolve executable path for cross-platform compatibility (especially Windows)
@@ -236,11 +238,19 @@ class BaseCLIAgent:
         return base
 
     def _apply_call_settings(
-        self, command: list[str], *, model: str | None, effort: str | None, session_id: str | None
+        self,
+        command: list[str],
+        *,
+        role: ResolvedCLIRole,
+        model: str | None,
+        effort: str | None,
+        session_id: str | None,
     ) -> list[str]:
         """Add the per-call settings to the command. This CLI takes none: refuse them, never drop them silently."""
-        if model or effort or session_id:
-            raise CLIAgentError(f"CLI '{self.client.name}' does not take a per-call model, effort or session")
+        if model or effort or session_id or role.sandbox:
+            raise CLIAgentError(
+                f"CLI '{self.client.name}' does not take a per-call model, effort or session, or a role sandbox"
+            )
         return command
 
     def _session_started(self, stdout: str, session_id: str) -> bool:

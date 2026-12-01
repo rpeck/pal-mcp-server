@@ -62,6 +62,10 @@
       `cli_session_fallback` and `cli_session_fallback_reason` in the response metadata. It never uses
       `resume --last`.
     - The response metadata gives `cli_session_id` and `cli_session_resumed`.
+  - A `codex` role can set `sandbox` in the client config: `read-only`, `workspace-write` and
+    `danger-full-access` pass `-s <mode>`; `bypass` passes `--dangerously-bypass-approvals-and-sandbox`. The
+    setting replaces the bypass flag, `--yolo` and any `-s` of the config, so the two never go together. Without
+    the setting nothing changes: the shipped roles, `codereviewer` too, keep the bypass flag.
 
 - Separate venvs for the server and for development. The MCP server runs on `.pal_venv`, which holds only
   `requirements.txt`. `./code_quality_checks.sh` and `./run_integration_tests.sh` use a dev venv, `.dev_venv`,

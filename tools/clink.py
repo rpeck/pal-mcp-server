@@ -465,7 +465,10 @@ class CLinkTool(SimpleTool):
             if not value or value in allowed:
                 continue
             if not allowed:
-                return f"CLI '{client.name}' does not take {field}: its client config has no {key}. Remove {field}."
+                return (
+                    f"CLI '{client.name}' does not take {field}: its client config has no {key}. Remove {field}; a "
+                    f'follow-up that takes it from the thread\'s first call can clear it with {field}: "".'
+                )
             return f"{field} '{value}' is not allowed for CLI '{client.name}'. Allowed: {', '.join(allowed)}."
         return None
 

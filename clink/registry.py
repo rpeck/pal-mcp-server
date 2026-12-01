@@ -168,6 +168,18 @@ class ClinkRegistry:
                 raise RegistryLoadError(
                     f"CLI '{normalized_name}' does not support {key}: clink cannot pass it to the CLI"
                 )
+        for role in roles.values():
+            if not role.sandbox or role.sandbox in agent_cls.sandbox_modes:
+                continue
+            if not agent_cls.sandbox_modes:
+                raise RegistryLoadError(
+                    f"CLI '{normalized_name}' does not support a role sandbox (role '{role.name}'): remove 'sandbox', "
+                    "or set the CLI's own flags in additional_args or role_args"
+                )
+            raise RegistryLoadError(
+                f"Role '{role.name}' of CLI '{normalized_name}' has an unknown sandbox '{role.sandbox}'. "
+                f"Use one of: {', '.join(agent_cls.sandbox_modes)}"
+            )
 
         return ResolvedCLIClient(
             name=normalized_name,
@@ -232,6 +244,7 @@ class ClinkRegistry:
                 prompt_path=prompt_path,
                 role_args=list(role_config.role_args),
                 description=role_config.description,
+                sandbox=role_config.sandbox,
             )
         return resolved
 
