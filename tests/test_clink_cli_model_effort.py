@@ -15,7 +15,6 @@ from unittest.mock import patch
 
 import pytest
 
-from clink.agents import CLIAgentError, create_agent
 from clink.registry import ClinkRegistry, RegistryLoadError
 from providers.registry import ModelProviderRegistry
 from server import handle_call_tool
@@ -129,7 +128,8 @@ async def test_the_call_model_replaces_a_configured_model(fake_cli, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_the_call_effort_replaces_a_configured_effort_and_keeps_other_overrides(fake_cli, monkeypatch):
+async def test_the_call_effort_is_the_last_override(fake_cli, monkeypatch):
+    """Codex applies `-c` overrides in order, so the call's effort, last, wins over the config's."""
     tool = CLinkTool()
     client = tool._registry.get_client("codex")
     with_client(
@@ -138,7 +138,11 @@ async def test_the_call_effort_replaces_a_configured_effort_and_keeps_other_over
 
     await tool.execute({"prompt": "review", "cli_name": "codex", "cli_effort": "max"})
 
-    assert option_values(fake_cli.last_run()["argv"], "-c") == ["x=1", 'model_reasoning_effort="max"']
+    assert option_values(fake_cli.last_run()["argv"], "-c") == [
+        "model_reasoning_effort=low",
+        "x=1",
+        'model_reasoning_effort="max"',
+    ]
 
 
 @pytest.mark.asyncio
@@ -191,18 +195,6 @@ def test_registry_rejects_an_allow_list_for_a_cli_without_support(tmp_path, monk
 
     with pytest.raises(RegistryLoadError, match=f"CLI 'gemini' does not support {field}"):
         ClinkRegistry()
-
-
-@pytest.mark.asyncio
-async def test_an_agent_without_support_refuses_the_settings(fake_cli):
-    """The tool checks first; the agent also refuses a setting that it cannot pass, instead of dropping it."""
-    client = ClinkRegistry().get_client("gemini")
-
-    with pytest.raises(CLIAgentError, match="does not take a per-call model"):
-        await create_agent(client).run(
-            role=client.get_role("default"), prompt="hi", files=[], images=[], model="gemini-2.5-pro"
-        )
-    assert fake_cli.runs() == []
 
 
 @pytest.mark.asyncio

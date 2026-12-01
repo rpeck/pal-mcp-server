@@ -178,8 +178,9 @@ class BaseCLIAgent:
             if output_file_content and not stdout_text.strip():
                 stdout_text = output_file_content
 
-        if return_code != 0 and session_id and not self._session_started(stdout_text, session_id):
-            # Checked before the recovery hook, which could turn an error event into an answer
+        if return_code != 0 and session_id and not self._session_started(stdout_text):
+            # Checked before the recovery hook, which could turn an error event into an answer. A session that
+            # started (under any id) may have edited files, so its failure stays an error: no second run.
             raise CLISessionNotFoundError(
                 f"CLI '{self.client.name}' could not resume session {session_id} (exit status {return_code}): "
                 f"{stderr_text.strip() or stdout_text.strip() or 'no output'}",
@@ -246,15 +247,14 @@ class BaseCLIAgent:
         effort: str | None,
         session_id: str | None,
     ) -> list[str]:
-        """Add the per-call settings to the command. This CLI takes none: refuse them, never drop them silently."""
-        if model or effort or session_id or role.sandbox:
-            raise CLIAgentError(
-                f"CLI '{self.client.name}' does not take a per-call model, effort or session, or a role sandbox"
-            )
+        """
+        Add the per-call settings to the command. This CLI takes none: the registry rejects an allow-list or a role
+        sandbox for it, and the tool resumes a session only for a CLI with supports_resume.
+        """
         return command
 
-    def _session_started(self, stdout: str, session_id: str) -> bool:
-        """Whether the output shows that the CLI resumed the session. Only a CLI that supports resume gets here."""
+    def _session_started(self, stdout: str) -> bool:
+        """Whether the output shows that the CLI started a session. Only a CLI that supports resume gets here."""
         raise NotImplementedError
 
     def _build_environment(self) -> dict[str, str]:

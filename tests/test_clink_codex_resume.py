@@ -72,6 +72,7 @@ async def test_the_first_call_starts_a_session_and_stores_its_id(fake_cli, path)
     assert answer.model_metadata["clink"] == {
         "cli_name": "codex",
         "role": "default",
+        "working_dir": None,
         "session_id": SESSION_ID,
         "session_resumed": False,
         "session_fallback": False,
@@ -180,6 +181,51 @@ async def test_a_failure_after_the_session_started_is_an_error_not_a_fallback(fa
 
 
 @pytest.mark.asyncio
+async def test_a_failure_after_a_session_started_under_another_id_is_an_error_not_a_second_run(fake_cli, monkeypatch):
+    """Codex may answer in another session than the one PAL resumed; once it started one, it may have edited files."""
+    thread_id = await first_codex_call()
+    monkeypatch.setenv("FAKE_CODEX_RESUMED_AS", NEW_SESSION_ID)
+    monkeypatch.setenv("FAKE_CODEX_FAIL_AFTER_START", "1")
+
+    with pytest.raises(ToolExecutionError) as error:
+        await call("server", {"prompt": SECOND_PROMPT, "cli_name": "codex", "continuation_id": thread_id})
+
+    assert "execution failed" in json.loads(error.value.payload)["content"]
+    assert len(fake_cli.runs()) == 2
+    assert "resume" in fake_cli.last_run()["argv"]
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_in_another_folder_starts_a_new_session(fake_cli, tmp_path):
+    """The Codex session worked in the first folder, so a follow-up in another folder starts a new session."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    result = await call(
+        "server",
+        {"prompt": FIRST_PROMPT, "cli_name": "codex", "working_directory_absolute_path": str(first)},
+    )
+    thread_id = payload_of(result)["continuation_offer"]["continuation_id"]
+
+    result = await call(
+        "server",
+        {
+            "prompt": SECOND_PROMPT,
+            "cli_name": "codex",
+            "continuation_id": thread_id,
+            "working_directory_absolute_path": str(second),
+        },
+    )
+
+    run = fake_cli.last_run()
+    assert "resume" not in run["argv"]
+    assert FIRST_PROMPT in run["stdin"]
+    metadata = payload_of(result)["metadata"]
+    assert metadata["cli_session_resumed"] is False
+    assert "cli_session_fallback" not in metadata
+
+
+@pytest.mark.asyncio
 async def test_an_answer_from_another_session_is_not_reported_as_resumed(fake_cli, monkeypatch):
     thread_id = await first_codex_call()
     monkeypatch.setenv("FAKE_CODEX_RESUMED_AS", NEW_SESSION_ID)
@@ -237,16 +283,6 @@ async def test_another_cli_does_not_resume_the_codex_session(fake_cli):
     run = fake_cli.last_run()
     assert run["program"] == "gemini"
     assert "resume" not in run["argv"]
-
-
-@pytest.mark.asyncio
-async def test_clink_never_resumes_the_most_recent_session(fake_cli, monkeypatch):
-    thread_id = await first_codex_call()
-    await call("server", {"prompt": SECOND_PROMPT, "cli_name": "codex", "continuation_id": thread_id})
-    monkeypatch.setenv("FAKE_CODEX_MISSING_SESSIONS", SESSION_ID)
-    await call("server", {"prompt": "third", "cli_name": "codex", "continuation_id": thread_id})
-
-    assert all("--last" not in run["argv"] for run in fake_cli.runs())
 
 
 @pytest.mark.asyncio

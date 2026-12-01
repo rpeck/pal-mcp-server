@@ -88,8 +88,13 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 
 ## Per-Call CLI Settings
 
-> On a continuation, an input that the follow-up leaves out comes from the call that started the thread, as for
-> `role`. So a follow-up keeps the settings of the first call unless it passes new ones.
+> On a continuation, an input that the follow-up leaves out comes from the call that **started** the thread, as
+> for `role`, not from the latest call. Example: call 1 sets `cli_model` A, call 2 sets B, call 3 leaves it out:
+> call 3 uses A.
+>
+> A `clink` follow-up on a thread that `chat` started inherits chat's `working_directory_absolute_path`. So the
+> CLI runs in chat's folder, even when the client config sets `working_dir`. Before this change it ran in the
+> config's folder.
 
 ### Working folder
 
@@ -139,7 +144,7 @@ results and working state.
 - PAL stores the Codex session id (from the `thread.started` event of `codex exec --json`) with each Codex
   answer in the thread (the assistant turn's `model_metadata["clink"]`).
 - A follow-up with the same `continuation_id` resumes that session when the thread's last answer came from
-  `clink` with the same CLI and the same role:
+  `clink` with the same CLI, the same role and the same working folder:
 
   ```
   codex exec --json ... resume <session id> -
@@ -150,10 +155,11 @@ results and working state.
   - The response metadata has `cli_session_id` and `cli_session_resumed: true`. The history report
     (`embedded_files`, `omitted_files`, `dropped_turns`) is empty, because Codex got no PAL history.
 - Otherwise the call starts a new Codex session with PAL's history, as before. This happens when the last answer
-  came from another tool or CLI, or the role changed.
+  came from another tool or CLI, or the role or the folder changed.
 - If Codex no longer has the session, the resume exits with an error before the session starts. PAL then starts
   a new session with PAL's history, and the response metadata has `cli_session_fallback: true` and
-  `cli_session_fallback_reason`. An error after the session started stays an error.
+  `cli_session_fallback_reason`. An error after Codex started a session (under any id) stays an error: that
+  session may have edited files, so PAL does not run the task again.
 - If Codex answers in another session than the one PAL resumed, `cli_session_resumed` is `false` and PAL logs a
   warning. The next follow-up resumes the session of that answer.
 - PAL never uses `codex exec resume --last`: with parallel calls, the most recent session can belong to another

@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-from clink.agents import CLIAgentError, create_agent
 from clink.registry import ClinkRegistry, RegistryLoadError
 from tests.fake_clink_cli import install_fake_cli
 from tools.clink import CLinkTool
@@ -150,17 +149,6 @@ def test_registry_rejects_a_sandbox_for_a_cli_without_support(tmp_path, monkeypa
 
     with pytest.raises(RegistryLoadError, match=f"CLI '{cli_name}' does not support a role sandbox"):
         ClinkRegistry()
-
-
-@pytest.mark.asyncio
-async def test_an_agent_without_support_refuses_a_role_sandbox(fake_cli):
-    """The registry checks first; the agent also refuses a sandbox that it cannot apply, instead of dropping it."""
-    client = ClinkRegistry().get_client("gemini")
-    role = client.get_role("default").model_copy(update={"sandbox": "read-only"})
-
-    with pytest.raises(CLIAgentError, match="or a role sandbox"):
-        await create_agent(client).run(role=role, prompt="hi", files=[], images=[])
-    assert fake_cli.runs() == []
 
 
 def test_the_shipped_roles_keep_the_bypass_default():

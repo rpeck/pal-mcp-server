@@ -280,6 +280,7 @@ class CLinkTool(SimpleTool):
         absolute_file_paths = self.get_request_files(request)
         # The caller's folder, else the client config's; None runs the CLI in the server's folder (issue #52)
         working_dir = request.working_directory_absolute_path or client_config.working_dir
+        working_dir = str(working_dir) if working_dir else None
         agent = create_agent(client_config)
         run_cli = functools.partial(
             agent.run,
@@ -292,7 +293,7 @@ class CLinkTool(SimpleTool):
             effort=request.cli_effort or None,
         )
         session_id, resume_prompt = self._session_to_resume(
-            continuation_id, client_config, role_config, absolute_file_paths
+            continuation_id, client_config, role_config, working_dir, absolute_file_paths
         )
         fallback_reason: str | None = None
         try:
@@ -317,7 +318,7 @@ class CLinkTool(SimpleTool):
             )
 
         metadata = self._build_success_metadata(client_config, role_config, result)
-        metadata["working_dir"] = str(working_dir) if working_dir else None
+        metadata["working_dir"] = working_dir
         turn_metadata = None
         if self._resumes_sessions(client_config):
             answer_session = result.parsed.metadata.get("session_id")
@@ -334,6 +335,7 @@ class CLinkTool(SimpleTool):
                 "clink": {
                     "cli_name": client_config.name,
                     "role": role_config.name,
+                    "working_dir": working_dir,
                     "session_id": answer_session,
                     "session_resumed": resumed,
                     "session_fallback": fallback_reason is not None,
@@ -427,14 +429,16 @@ class CLinkTool(SimpleTool):
         continuation_id: str | None,
         client: ResolvedCLIClient,
         role: ResolvedCLIRole,
+        working_dir: str | None,
         files: list[str],
     ) -> tuple[str | None, str]:
         """
         The CLI session that a follow-up resumes, and the prompt for it; (None, "") for a new session (issue #52).
 
-        The thread's last turn must be a clink answer from the same CLI and role, with a session id. Otherwise the
-        session lacks a later turn (for example a chat exchange) or has another role prompt, so the call starts a
-        new session with PAL's history. The user's new turn is not stored yet: it waits for the answer (#49).
+        The thread's last turn must be a clink answer from the same CLI, role and folder, with a session id.
+        Otherwise the session lacks a later turn (for example a chat exchange), has another role prompt or worked in
+        another folder, so the call starts a new session with PAL's history. The user's new turn is not stored yet:
+        it waits for the answer (#49).
 
         The prompt is the user's own input (the pending turn, with the prompt.txt text) and the file references:
         no PAL history, role prompt or guidance, which the session already holds.
@@ -447,7 +451,12 @@ class CLinkTool(SimpleTool):
             return None, ""
         session = (last_turn.model_metadata or {}).get("clink") or {}
         session_id = session.get("session_id")
-        if session.get("cli_name") != client.name or session.get("role") != role.name or not session_id:
+        same_run = (session.get("cli_name"), session.get("role"), session.get("working_dir")) == (
+            client.name,
+            role.name,
+            working_dir,
+        )
+        if not same_run or not session_id:
             return None, ""
         prompt = self._pending_user_turn[0]
         file_section = self._format_file_references(files)

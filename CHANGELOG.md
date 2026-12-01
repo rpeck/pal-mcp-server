@@ -39,7 +39,9 @@
   directory do not overwrite each other's file. Before, every call wrote `pal_generated.code`.
 - `clink` declares `readOnlyHint: false`: its CLIs can edit files in the working directory.
 - `clink` takes per-call settings for the CLI (#52). See [Per-Call CLI Settings](docs/tools/clink.md#per-call-cli-settings).
-  A follow-up that leaves one out takes it from the call that started the thread, as it takes `role`.
+  A follow-up that leaves one out takes it from the call that started the thread (not the latest call), as it
+  takes `role`. So a `clink` follow-up on a thread that `chat` started runs the CLI in chat's
+  `working_directory_absolute_path`, even when the client config sets `working_dir`.
   - `working_directory_absolute_path` (optional) sets the folder that the CLI runs in, for every client
     (`codex`, `gemini`, `claude`). Without it, the client config's `working_dir` is the fallback, and without
     that the CLI runs in the PAL server's folder, as before. A path that is not absolute or not a directory is
@@ -56,11 +58,11 @@
     stdin, so Codex keeps its own tool results and working state. Before, each follow-up started a new session
     from PAL's text history.
     - PAL stores the session id (from the `thread.started` event) in the assistant turn's `model_metadata`.
-    - It resumes when the thread's last answer came from `clink` with the same CLI and role; otherwise it starts a
-      new session with PAL's history, as before.
+    - It resumes when the thread's last answer came from `clink` with the same CLI, role and working folder;
+      otherwise it starts a new session with PAL's history, as before.
     - If Codex no longer has the session, PAL starts a new session with PAL's history and sets
-      `cli_session_fallback` and `cli_session_fallback_reason` in the response metadata. It never uses
-      `resume --last`.
+      `cli_session_fallback` and `cli_session_fallback_reason` in the response metadata. A failure after Codex
+      started a session stays an error, so the task never runs twice. It never uses `resume --last`.
     - The response metadata gives `cli_session_id` and `cli_session_resumed`.
   - A `codex` role can set `sandbox` in the client config: `read-only`, `workspace-write` and
     `danger-full-access` pass `-s <mode>`; `bypass` passes `--dangerously-bypass-approvals-and-sandbox`. The

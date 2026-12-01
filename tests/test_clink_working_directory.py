@@ -166,3 +166,21 @@ def test_schema_offers_an_optional_working_directory():
 
     assert schema["properties"]["working_directory_absolute_path"]["type"] == "string"
     assert "working_directory_absolute_path" not in schema["required"]
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_on_a_chat_thread_runs_in_chats_folder(fake_cli, tmp_path, project, monkeypatch):
+    """chat's working_directory_absolute_path is in the thread's initial_context, so it wins over the config's."""
+    from utils.conversation_memory import add_turn, create_thread
+
+    configured = tmp_path / "configured"
+    configured.mkdir()
+    tool = CLinkTool()
+    with_config_working_dir(tool, monkeypatch, "codex", configured)
+    thread_id = create_thread("chat", {"prompt": "first", "working_directory_absolute_path": str(project)})
+    add_turn(thread_id, "user", "first", tool_name="chat")
+    add_turn(thread_id, "assistant", "answer", tool_name="chat", model_name="gemini-2.5-flash")
+
+    await tool.execute({"prompt": "go on", "cli_name": "codex", "continuation_id": thread_id})
+
+    assert same_folder(fake_cli.last_run()["cwd"], project)
