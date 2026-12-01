@@ -26,6 +26,7 @@ import os
 import sys
 import time
 import uuid
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Optional
@@ -79,6 +80,9 @@ from tools.shared.argument_errors import invalid_arguments_error, path_problems,
 from tools.shared.exceptions import ToolExecutionError  # noqa: E402
 from utils.env import env_override_enabled, get_env, get_env_bool  # noqa: E402
 from utils.model_calls import request_id_var  # noqa: E402
+
+# When this PAL process started. Threads live only in its memory, so a continuation_not_found error reports it
+SERVER_STARTED_AT = datetime.now(timezone.utc).isoformat()
 
 # Configure logging for server operations
 # Can be controlled via LOG_LEVEL environment variable (DEBUG, INFO, WARNING, ERROR)
@@ -924,7 +928,7 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[TextCon
         - Structured JSON responses with status and content
 
     Raises:
-        ValueError: If continuation_id is invalid or conversation thread not found
+        ToolExecutionError: With status "continuation_not_found", if the conversation thread is not found
         Exception: For tool-specific errors or execution failures
 
     Example Conversation Flow:
@@ -1242,8 +1246,8 @@ async def reconstruct_thread_context(arguments: dict[str, Any]) -> dict[str, Any
           store it: the tool stores it just before its answer, so a rejected or failed call adds no turn (issue #49)
 
     Raises:
-        ValueError: When continuation_id is invalid, thread not found, or expired
-                   Includes user-friendly recovery instructions
+        ToolExecutionError: With status "continuation_not_found", when the thread is not found or has expired.
+                   The metadata holds the recovery rule; the content holds recovery instructions for a person
 
     Performance Characteristics:
         - O(1) thread lookup in memory
@@ -1260,7 +1264,7 @@ async def reconstruct_thread_context(arguments: dict[str, Any]) -> dict[str, Any
     """
     from tools.shared.base_tool import read_prompt_file, user_turn_content
     from utils.context_report import ContextReport
-    from utils.conversation_memory import build_conversation_history, get_thread
+    from utils.conversation_memory import CONVERSATION_TIMEOUT_HOURS, build_conversation_history, get_thread
 
     continuation_id = arguments["continuation_id"]
 
@@ -1278,15 +1282,28 @@ async def reconstruct_thread_context(arguments: dict[str, Any]) -> dict[str, Any
         except Exception:
             pass
 
-        # Return error asking CLI to restart conversation with full context
-        raise ValueError(
-            f"Conversation thread '{continuation_id}' was not found or has expired. "
-            f"This may happen if the conversation was created more than 3 hours ago or if the "
-            f"server was restarted. "
-            f"Please restart the conversation by providing your full question/prompt without the "
-            f"continuation_id parameter. "
-            f"This will create a new conversation thread that can continue with follow-up exchanges."
+        # Ask the CLI to restart the conversation with full context. PAL cannot tell why the thread is gone, so the
+        # status and metadata give a fixed rule to recover by, not a guess at the cause (issue #57)
+        error_output = ToolOutput(
+            status="continuation_not_found",
+            content=(
+                f"Conversation thread '{continuation_id}' was not found or has expired. "
+                f"PAL keeps threads only in the memory of its server process. A thread is lost when it has had no "
+                f"new turn for more than {CONVERSATION_TIMEOUT_HOURS} hour(s), when the PAL server restarts, or when "
+                f"the call reaches another PAL process (each client session runs its own). "
+                f"Please restart the conversation by providing your full question/prompt without the "
+                f"continuation_id parameter. "
+                f"This will create a new conversation thread that can continue with follow-up exchanges."
+            ),
+            content_type="text",
+            metadata={
+                "continuation_id": continuation_id,
+                "conversation_timeout_hours": CONVERSATION_TIMEOUT_HOURS,
+                "server_started_at": SERVER_STARTED_AT,
+                "recovery": "resend_without_continuation_id",
+            },
         )
+        raise ToolExecutionError(error_output.model_dump_json())
 
     # Prepare the user's new turn. prompt.txt holds the prompt, not a context file: the turn stores its text after the
     # prompt and does not list the file (issue #39). The tool stores the turn just before its answer, so a call that

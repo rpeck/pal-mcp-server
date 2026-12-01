@@ -5,12 +5,14 @@ Tests the Redis-based conversation persistence needed for AI-to-AI multi-turn
 discussions in stateless MCP environments.
 """
 
+import json
 import os
 from unittest.mock import Mock, patch
 
 import pytest
 
 from server import get_follow_up_instructions
+from tools.shared.exceptions import ToolExecutionError
 from utils.conversation_memory import (
     CONVERSATION_TIMEOUT_SECONDS,
     MAX_CONVERSATION_TURNS,
@@ -354,13 +356,16 @@ class TestConversationFlow:
 
         arguments = {"continuation_id": "invalid-uuid-12345", "prompt": "Continue conversation"}
 
-        # Should raise ValueError asking to restart
-        with pytest.raises(ValueError) as exc_info:
+        # Should raise a continuation_not_found error asking to restart
+        with pytest.raises(ToolExecutionError) as exc_info:
             import asyncio
 
             asyncio.run(reconstruct_thread_context(arguments))
 
-        error_msg = str(exc_info.value)
+        payload = json.loads(exc_info.value.payload)
+        assert payload["status"] == "continuation_not_found"
+        assert payload["metadata"]["continuation_id"] == "invalid-uuid-12345"
+        error_msg = payload["content"]
         assert "Conversation thread 'invalid-uuid-12345' was not found or has expired" in error_msg
         assert (
             "Please restart the conversation by providing your full question/prompt without the continuation_id"
