@@ -44,6 +44,14 @@
     (`codex`, `gemini`, `claude`). Without it, the client config's `working_dir` is the fallback, and without
     that the CLI runs in the PAL server's folder, as before. A path that is not absolute or not a directory is
     rejected before the CLI runs. The response metadata gives the folder in `working_dir`.
+  - `cli_model` and `cli_effort` (optional) set the CLI's own model and reasoning effort. For `codex` they become
+    `-m <model>` and `-c model_reasoning_effort="<effort>"`, and replace a `-m` or effort from the config.
+    - The client config lists the allowed values in the new fields `allowed_models` and `allowed_efforts`. A
+      value that is not listed is rejected. `codex.json` lists the Codex 0.164.0 models and the efforts `low` to
+      `max`.
+    - `gemini` and `claude` do not take them yet: a call that passes them is rejected, not run without them.
+    - The inputs are not named `model`: server.py routes `model` as a PAL model, and on a continuation copies the
+      previous turn's model into it.
 
 - Separate venvs for the server and for development. The MCP server runs on `.pal_venv`, which holds only
   `requirements.txt`. `./code_quality_checks.sh` and `./run_integration_tests.sh` use a dev venv, `.dev_venv`,

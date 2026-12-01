@@ -8,6 +8,7 @@ import shlex
 from collections.abc import Iterable
 from pathlib import Path
 
+from clink.agents import agent_class_for
 from clink.constants import (
     CONFIG_DIR,
     DEFAULT_TIMEOUT_SECONDS,
@@ -157,6 +158,17 @@ class ClinkRegistry:
 
         output_to_file = raw.output_to_file
 
+        # A setting that the CLI's agent cannot pass would be dropped silently: reject it at load (issue #52)
+        agent_cls = agent_class_for(runner_name or normalized_name)
+        for key, supported in (
+            ("allowed_models", agent_cls.supports_model),
+            ("allowed_efforts", agent_cls.supports_effort),
+        ):
+            if getattr(raw, key) and not supported:
+                raise RegistryLoadError(
+                    f"CLI '{normalized_name}' does not support {key}: clink cannot pass it to the CLI"
+                )
+
         return ResolvedCLIClient(
             name=normalized_name,
             executable=executable,
@@ -169,6 +181,8 @@ class ClinkRegistry:
             roles=roles,
             output_to_file=output_to_file,
             working_dir=working_dir,
+            allowed_models=list(raw.allowed_models),
+            allowed_efforts=list(raw.allowed_efforts),
         )
 
     def _resolve_executable(

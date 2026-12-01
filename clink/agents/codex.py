@@ -7,12 +7,47 @@ from clink.parsers.base import ParserError
 
 from .base import AgentOutput, BaseCLIAgent
 
+MODEL_FLAGS = ("-m", "--model")
+CONFIG_FLAGS = ("-c", "--config")
+EFFORT_KEY = "model_reasoning_effort"
+
+
+def _without_option(command: list[str], flags: tuple[str, ...], value_prefix: str = "") -> list[str]:
+    """The command without each `<flag> <value>` and `--flag=<value>` whose value starts with value_prefix."""
+    kept: list[str] = []
+    items = iter(command)
+    for item in items:
+        if item in flags:
+            value = next(items, None)
+            if value is not None and not value.startswith(value_prefix):
+                kept += [item, value]
+        elif not any(item.startswith(f"{flag}={value_prefix}") for flag in flags if flag.startswith("--")):
+            kept.append(item)
+    return kept
+
 
 class CodexAgent(BaseCLIAgent):
     """Codex CLI agent with JSONL recovery support."""
 
+    supports_model = True
+    supports_effort = True
+
     def __init__(self, client: ResolvedCLIClient):
         super().__init__(client)
+
+    def _apply_call_settings(self, command: list[str], *, model: str | None, effort: str | None) -> list[str]:
+        """
+        Add the per-call settings to `codex exec`. Each replaces the same setting of the config or role (issue #52).
+
+        - model: `-m <model>`. Codex refuses `-m` twice.
+        - effort: `-c model_reasoning_effort="<effort>"`, a key of ~/.codex/config.toml; the value is TOML, so a
+          string is quoted. Other `-c` overrides stay.
+        """
+        if model:
+            command = _without_option(command, MODEL_FLAGS) + ["-m", model]
+        if effort:
+            command = _without_option(command, CONFIG_FLAGS, f"{EFFORT_KEY}=") + ["-c", f'{EFFORT_KEY}="{effort}"']
+        return command
 
     def _recover_from_error(
         self,

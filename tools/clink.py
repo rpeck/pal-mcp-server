@@ -30,6 +30,17 @@ WORKING_DIRECTORY_DESCRIPTION = (
     "server's folder."
 )
 
+# The CLI's own model and effort. Not named `model`: server.py resolves `model` as a PAL model, and on a continuation
+# it copies the model of the thread's last assistant turn into it (issue #52).
+CLI_MODEL_DESCRIPTION = (
+    "Optional model of the CLI itself (not a PAL model), for example a Codex model. It must be in the client "
+    "config's allowed_models."
+)
+CLI_EFFORT_DESCRIPTION = (
+    "Optional reasoning effort of the CLI itself (not PAL's thinking_mode). It must be in the client config's "
+    "allowed_efforts."
+)
+
 MAX_RESPONSE_CHARS = 20_000
 SUMMARY_PATTERN = re.compile(r"<SUMMARY>(.*?)</SUMMARY>", re.IGNORECASE | re.DOTALL)
 
@@ -59,6 +70,8 @@ class CLinkRequest(BaseModel):
         description=COMMON_FIELD_DESCRIPTIONS["continuation_id"],
     )
     working_directory_absolute_path: str | None = Field(default=None, description=WORKING_DIRECTORY_DESCRIPTION)
+    cli_model: str | None = Field(default=None, description=CLI_MODEL_DESCRIPTION)
+    cli_effort: str | None = Field(default=None, description=CLI_EFFORT_DESCRIPTION)
 
     @field_validator("working_directory_absolute_path")
     @classmethod
@@ -171,6 +184,14 @@ class CLinkTool(SimpleTool):
             "images": SchemaBuilder.COMMON_FIELD_SCHEMAS["images"],
             "continuation_id": SchemaBuilder.COMMON_FIELD_SCHEMAS["continuation_id"],
             "working_directory_absolute_path": {"type": "string", "description": WORKING_DIRECTORY_DESCRIPTION},
+            "cli_model": {
+                "type": "string",
+                "description": CLI_MODEL_DESCRIPTION + self._allowed_values_text("allowed_models"),
+            },
+            "cli_effort": {
+                "type": "string",
+                "description": CLI_EFFORT_DESCRIPTION + self._allowed_values_text("allowed_efforts"),
+            },
         }
 
         schema = {
@@ -225,6 +246,10 @@ class CLinkTool(SimpleTool):
         except KeyError as exc:
             self._raise_tool_error(str(exc))
 
+        setting_error = self._cli_setting_error(client_config, request)
+        if setting_error:
+            self._raise_tool_error(setting_error)
+
         absolute_file_paths = self.get_request_files(request)
         images = self.get_request_images(request)
         continuation_id = self.get_request_continuation_id(request)
@@ -260,6 +285,8 @@ class CLinkTool(SimpleTool):
                 files=absolute_file_paths,
                 images=images,
                 working_dir=working_dir,
+                model=request.cli_model or None,
+                effort=request.cli_effort or None,
             )
         except CLIAgentError as exc:
             metadata = self._build_error_metadata(client_config, exc)
@@ -348,6 +375,31 @@ class CLinkTool(SimpleTool):
             return "\n\n".join(sections)
         finally:
             self._active_system_prompt = ""
+
+    def _cli_setting_error(self, client: ResolvedCLIClient, request: CLinkRequest) -> str | None:
+        """Reject a cli_model or cli_effort that the client config does not allow, before the CLI runs (issue #52)."""
+        for field, value, key in (
+            ("cli_model", request.cli_model, "allowed_models"),
+            ("cli_effort", request.cli_effort, "allowed_efforts"),
+        ):
+            allowed = getattr(client, key)
+            if not value or value in allowed:
+                continue
+            if not allowed:
+                return f"CLI '{client.name}' does not take {field}: its client config has no {key}. Remove {field}."
+            return f"{field} '{value}' is not allowed for CLI '{client.name}'. Allowed: {', '.join(allowed)}."
+        return None
+
+    def _allowed_values_text(self, key: str) -> str:
+        """The allowed values per CLI, for the schema description."""
+        parts = [
+            f"{name}: {', '.join(values)}"
+            for name in self._cli_names
+            if (values := getattr(self._registry.get_client(name), key))
+        ]
+        if not parts:
+            return " No configured CLI takes it."
+        return " Allowed per CLI: " + "; ".join(parts) + ". Other CLIs do not take it."
 
     def _use_external_system_prompt(self, client: ResolvedCLIClient) -> bool:
         runner_name = (client.runner or client.name).lower()

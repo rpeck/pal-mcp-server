@@ -84,6 +84,7 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 - `images`: Optional image paths for visual context
 - `continuation_id`: Continue previous clink conversations
 - `working_directory_absolute_path`: Optional folder that the CLI runs in (see below)
+- `cli_model`, `cli_effort`: Optional model and reasoning effort of the CLI itself (see below)
 
 ## Per-Call CLI Settings
 
@@ -101,6 +102,34 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
   folder.
 - The response metadata gives the folder in `working_dir`.
 - Codex takes its working root from the process folder, so PAL does not also pass `codex exec -C`.
+
+### Model and reasoning effort
+
+- `cli_model` and `cli_effort` set the CLI's own model and reasoning effort. They are not PAL models: PAL does
+  not route them. (They are not named `model`, because server.py treats `model` as a PAL model.)
+- For `codex`:
+
+  | Input        | Argument                               |
+  |--------------|----------------------------------------|
+  | `cli_model`  | `-m <model>`                           |
+  | `cli_effort` | `-c model_reasoning_effort="<effort>"` |
+
+  A per-call value replaces a `-m` or a `model_reasoning_effort` override from the config or the role.
+- The client config lists the allowed values:
+
+  ```json
+  "allowed_models": ["gpt-6.1-terra", "gpt-5.6-terra"],
+  "allowed_efforts": ["low", "medium", "high", "xhigh", "max"]
+  ```
+
+  - A value that is not in the list is rejected before the CLI runs. The error lists the allowed values.
+  - A client with an empty list (the default) rejects the input.
+  - The shipped `codex.json` lists the models of Codex CLI 0.164.0 and the efforts `low` to `max`. `ultra`
+    (automatic task delegation) is left out; add it in `~/.pal/cli_clients/codex.json` if you want it.
+- `gemini` and `claude` do not take these inputs yet. A call that passes them is rejected, and a config with
+  `allowed_models` or `allowed_efforts` for them fails to load.
+- A follow-up that switches to another CLI also inherits `cli_model` and `cli_effort` of the first call. If that
+  CLI does not take them, pass `""` to clear them.
 
 ## Usage Examples
 

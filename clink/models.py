@@ -51,6 +51,9 @@ class CLIClientConfig(BaseModel):
     timeout_seconds: PositiveInt | None = Field(default=None)
     roles: dict[str, CLIRoleConfig] = Field(default_factory=dict)
     output_to_file: OutputCaptureConfig | None = None
+    # The values that a call may pass in cli_model and cli_effort (issue #52). Empty: the call cannot set them.
+    allowed_models: list[str] = Field(default_factory=list)
+    allowed_efforts: list[str] = Field(default_factory=list)
 
     @field_validator("additional_args", mode="before")
     @classmethod
@@ -87,6 +90,8 @@ class ResolvedCLIClient(BaseModel):
     runner: str | None = None
     roles: dict[str, ResolvedCLIRole]
     output_to_file: OutputCaptureConfig | None = None
+    allowed_models: list[str] = Field(default_factory=list)
+    allowed_efforts: list[str] = Field(default_factory=list)
 
     def list_roles(self) -> list[str]:
         return list(self.roles.keys())

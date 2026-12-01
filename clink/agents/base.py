@@ -49,6 +49,10 @@ class CLIAgentError(RuntimeError):
 class BaseCLIAgent:
     """Execute a configured CLI command and parse its output."""
 
+    # The per-call settings that this CLI takes (issue #52). The registry rejects a config that allows the others.
+    supports_model = False
+    supports_effort = False
+
     def __init__(self, client: ResolvedCLIClient):
         self.client = client
         self._parser: BaseParser = get_parser(client.parser)
@@ -63,12 +67,15 @@ class BaseCLIAgent:
         files: Sequence[str],
         images: Sequence[str],
         working_dir: str | Path | None = None,
+        model: str | None = None,
+        effort: str | None = None,
     ) -> AgentOutput:
         # Files and images are already embedded into the prompt by the tool; they are
         # accepted here only to keep parity with SimpleTool callers.
         _ = (files, images)
         # The runner simply executes the configured CLI command for the selected role.
         command = self._build_command(role=role, system_prompt=system_prompt)
+        command = self._apply_call_settings(command, model=model, effort=effort)
         env = self._build_environment()
 
         # Resolve executable path for cross-platform compatibility (especially Windows)
@@ -211,6 +218,12 @@ class BaseCLIAgent:
         base.extend(role.role_args)
 
         return base
+
+    def _apply_call_settings(self, command: list[str], *, model: str | None, effort: str | None) -> list[str]:
+        """Add the per-call settings to the command. This CLI takes none: refuse them, never drop them silently."""
+        if model or effort:
+            raise CLIAgentError(f"CLI '{self.client.name}' does not take a per-call model or effort")
+        return command
 
     def _build_environment(self) -> dict[str, str]:
         env = os.environ.copy()
