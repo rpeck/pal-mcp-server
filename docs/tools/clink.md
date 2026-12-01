@@ -83,6 +83,24 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 - `files`: Optional file paths for context (references only, CLI opens files itself)
 - `images`: Optional image paths for visual context
 - `continuation_id`: Continue previous clink conversations
+- `working_directory_absolute_path`: Optional folder that the CLI runs in (see below)
+
+## Per-Call CLI Settings
+
+> On a continuation, an input that the follow-up leaves out comes from the call that started the thread, as for
+> `role`. So a follow-up keeps the settings of the first call unless it passes new ones.
+
+### Working folder
+
+- `working_directory_absolute_path` sets the process folder of the CLI, for every client (`codex`, `gemini`,
+  `claude`). Use it to point the CLI at the project to work on: relative paths and "this repo" then mean that
+  folder.
+- The path must be absolute (`~` is expanded) and must be an existing directory. Otherwise PAL rejects the call
+  before the CLI runs.
+- Without it, the CLI runs in the client config's `working_dir`. Without that, it runs in the PAL server's own
+  folder.
+- The response metadata gives the folder in `working_dir`.
+- Codex takes its working root from the process folder, so PAL does not also pass `codex exec -C`.
 
 ## Usage Examples
 

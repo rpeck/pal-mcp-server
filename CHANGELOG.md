@@ -38,6 +38,12 @@
 - `chat` saves generated code to `pal_generated.<id>.code`, one file per call, so that parallel calls in the same
   directory do not overwrite each other's file. Before, every call wrote `pal_generated.code`.
 - `clink` declares `readOnlyHint: false`: its CLIs can edit files in the working directory.
+- `clink` takes per-call settings for the CLI (#52). See [Per-Call CLI Settings](docs/tools/clink.md#per-call-cli-settings).
+  A follow-up that leaves one out takes it from the call that started the thread, as it takes `role`.
+  - `working_directory_absolute_path` (optional) sets the folder that the CLI runs in, for every client
+    (`codex`, `gemini`, `claude`). Without it, the client config's `working_dir` is the fallback, and without
+    that the CLI runs in the PAL server's folder, as before. A path that is not absolute or not a directory is
+    rejected before the CLI runs. The response metadata gives the folder in `working_dir`.
 
 - Separate venvs for the server and for development. The MCP server runs on `.pal_venv`, which holds only
   `requirements.txt`. `./code_quality_checks.sh` and `./run_integration_tests.sh` use a dev venv, `.dev_venv`,

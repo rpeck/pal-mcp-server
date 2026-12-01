@@ -1,0 +1,81 @@
+"""
+A fake `codex`, `gemini` and `claude` on PATH for clink tests (issue #52): no live or paid CLI calls.
+
+Each run appends one JSON line to the log: the argv after the program name, the process folder and the stdin text.
+The fake prints what the real CLI prints in clink's output mode:
+
+- `codex exec --json`: JSONL events, starting with a `thread.started` event with a new session id
+  (FAKE_CODEX_NEW_SESSION, else a random one).
+- `gemini -o json` and `claude --output-format json`: one JSON object.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+FAKE_REPLY = "FAKE_CLI_REPLY_MARK"
+
+_SCRIPT = r"""
+import json
+import os
+import sys
+import uuid
+
+program = os.path.basename(sys.argv[0])
+argv = sys.argv[1:]
+stdin_text = sys.stdin.read()
+with open(os.environ["FAKE_CLI_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps({"program": program, "argv": argv, "cwd": os.getcwd(), "stdin": stdin_text}) + "\n")
+
+reply = "FAKE_CLI_REPLY_MARK"
+if program == "codex":
+    session_id = os.environ.get("FAKE_CODEX_NEW_SESSION") or str(uuid.uuid4())
+    events = [
+        {"type": "thread.started", "thread_id": session_id},
+        {"type": "turn.started"},
+        {"type": "item.completed", "item": {"id": "item_0", "type": "agent_message", "text": reply}},
+        {"type": "turn.completed", "usage": {"input_tokens": 10, "cached_input_tokens": 0, "output_tokens": 5}},
+    ]
+    for event in events:
+        print(json.dumps(event))
+elif program == "gemini":
+    print(json.dumps({"response": reply, "stats": {}}))
+else:
+    print(json.dumps({"type": "result", "result": reply, "is_error": False}))
+"""
+
+
+@dataclass
+class FakeCLI:
+    """The fake CLIs of one test and the runs they logged."""
+
+    log_path: Path
+
+    def runs(self) -> list[dict]:
+        if not self.log_path.exists():
+            return []
+        return [json.loads(line) for line in self.log_path.read_text(encoding="utf-8").splitlines() if line]
+
+    def last_run(self) -> dict:
+        runs = self.runs()
+        assert runs, "the fake CLI did not run"
+        return runs[-1]
+
+
+def install_fake_cli(tmp_path: Path, monkeypatch) -> FakeCLI:
+    """Put a fake codex, gemini and claude first on PATH, logging to a file in tmp_path."""
+    bin_dir = tmp_path / "fake-cli-bin"
+    bin_dir.mkdir()
+    for name in ("codex", "gemini", "claude"):
+        path = bin_dir / name
+        path.write_text(f"#!{sys.executable}\n{_SCRIPT}", encoding="utf-8")
+        path.chmod(0o755)
+    log_path = tmp_path / "fake-cli-log.jsonl"
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setenv("FAKE_CLI_LOG", str(log_path))
+    monkeypatch.delenv("FAKE_CODEX_NEW_SESSION", raising=False)
+    return FakeCLI(log_path=log_path)

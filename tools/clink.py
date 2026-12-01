@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from mcp.types import TextContent
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from clink import get_registry
 from clink.agents import AgentOutput, CLIAgentError, create_agent
@@ -22,6 +23,12 @@ from tools.shared.exceptions import ToolExecutionError
 from tools.simple.base import SchemaBuilder, SimpleTool
 
 logger = logging.getLogger(__name__)
+
+WORKING_DIRECTORY_DESCRIPTION = (
+    "Absolute path of an existing directory that the CLI runs in (its process folder), for example the project to "
+    "work on ('~' is expanded). Optional: by default the CLI runs in the client config's working_dir, else in the PAL "
+    "server's folder."
+)
 
 MAX_RESPONSE_CHARS = 20_000
 SUMMARY_PATTERN = re.compile(r"<SUMMARY>(.*?)</SUMMARY>", re.IGNORECASE | re.DOTALL)
@@ -51,6 +58,20 @@ class CLinkRequest(BaseModel):
         default=None,
         description=COMMON_FIELD_DESCRIPTIONS["continuation_id"],
     )
+    working_directory_absolute_path: str | None = Field(default=None, description=WORKING_DIRECTORY_DESCRIPTION)
+
+    @field_validator("working_directory_absolute_path")
+    @classmethod
+    def _existing_directory(cls, value: str | None) -> str | None:
+        """An absolute path ('~' is expanded) of an existing directory, as chat requires; a bad path runs nothing."""
+        if not value:
+            return value
+        expanded = os.path.expanduser(value)
+        if not os.path.isabs(expanded):
+            raise ValueError(f"must be an absolute path (you may use '~'). Received: {value}")
+        if not os.path.isdir(expanded):
+            raise ValueError(f"must reference an existing directory. Received: {value}")
+        return expanded
 
 
 class CLinkTool(SimpleTool):
@@ -149,6 +170,7 @@ class CLinkTool(SimpleTool):
             "absolute_file_paths": SchemaBuilder.SIMPLE_FIELD_SCHEMAS["absolute_file_paths"],
             "images": SchemaBuilder.COMMON_FIELD_SCHEMAS["images"],
             "continuation_id": SchemaBuilder.COMMON_FIELD_SCHEMAS["continuation_id"],
+            "working_directory_absolute_path": {"type": "string", "description": WORKING_DIRECTORY_DESCRIPTION},
         }
 
         schema = {
@@ -227,6 +249,8 @@ class CLinkTool(SimpleTool):
             logger.exception("Failed to prepare clink prompt")
             self._raise_tool_error(f"Failed to prepare prompt: {exc}")
 
+        # The caller's folder, else the client config's; None runs the CLI in the server's folder (issue #52)
+        working_dir = request.working_directory_absolute_path or client_config.working_dir
         agent = create_agent(client_config)
         try:
             result = await agent.run(
@@ -235,6 +259,7 @@ class CLinkTool(SimpleTool):
                 system_prompt=system_prompt_text if system_prompt_text.strip() else None,
                 files=absolute_file_paths,
                 images=images,
+                working_dir=working_dir,
             )
         except CLIAgentError as exc:
             metadata = self._build_error_metadata(client_config, exc)
@@ -244,6 +269,7 @@ class CLinkTool(SimpleTool):
             )
 
         metadata = self._build_success_metadata(client_config, role_config, result)
+        metadata["working_dir"] = str(working_dir) if working_dir else None
         metadata = self._prune_metadata(metadata, client_config, reason="normal")
 
         content, metadata = self._apply_output_limit(

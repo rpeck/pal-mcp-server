@@ -62,6 +62,7 @@ class BaseCLIAgent:
         system_prompt: str | None = None,
         files: Sequence[str],
         images: Sequence[str],
+        working_dir: str | Path | None = None,
     ) -> AgentOutput:
         # Files and images are already embedded into the prompt by the tool; they are
         # accepted here only to keep parity with SimpleTool callers.
@@ -82,7 +83,9 @@ class BaseCLIAgent:
 
         sanitized_command = list(command)
 
-        cwd = str(self.client.working_dir) if self.client.working_dir else None
+        # The caller's folder wins over the client config's working_dir (issue #52)
+        working_dir = working_dir or self.client.working_dir
+        cwd = str(working_dir) if working_dir else None
         limit = DEFAULT_STREAM_LIMIT
 
         stdout_text = ""
