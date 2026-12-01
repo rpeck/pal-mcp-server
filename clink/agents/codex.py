@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from clink.models import ResolvedCLIClient
 from clink.parsers.base import ParserError
+from clink.parsers.codex import jsonl_events
 
 from .base import AgentOutput, BaseCLIAgent
 
@@ -31,23 +32,43 @@ class CodexAgent(BaseCLIAgent):
 
     supports_model = True
     supports_effort = True
+    supports_resume = True
 
     def __init__(self, client: ResolvedCLIClient):
         super().__init__(client)
 
-    def _apply_call_settings(self, command: list[str], *, model: str | None, effort: str | None) -> list[str]:
+    def _apply_call_settings(
+        self, command: list[str], *, model: str | None, effort: str | None, session_id: str | None
+    ) -> list[str]:
         """
         Add the per-call settings to `codex exec`. Each replaces the same setting of the config or role (issue #52).
 
         - model: `-m <model>`. Codex refuses `-m` twice.
         - effort: `-c model_reasoning_effort="<effort>"`, a key of ~/.codex/config.toml; the value is TOML, so a
           string is quoted. Other `-c` overrides stay.
+        - session: `resume <id> -` at the end. `resume` is a subcommand of `codex exec`: the exec options before it
+          apply to the resumed session, and `-` reads the prompt from stdin. Never `--last`: with parallel calls,
+          the most recent session can be another caller's.
         """
         if model:
             command = _without_option(command, MODEL_FLAGS) + ["-m", model]
         if effort:
             command = _without_option(command, CONFIG_FLAGS, f"{EFFORT_KEY}=") + ["-c", f'{EFFORT_KEY}="{effort}"']
+        if session_id:
+            command = command + ["resume", session_id, "-"]
         return command
+
+    def _session_started(self, stdout: str, session_id: str) -> bool:
+        """
+        Whether Codex started the session: its output has the `thread.started` event with that id.
+
+        Codex 0.164.0 loads the session before it prints any event. With no session for the id it prints an error
+        (for example "no rollout found for thread id <id>") and exits 1, so the output has no such event.
+        """
+        return any(
+            event.get("type") == "thread.started" and event.get("thread_id") == session_id
+            for event in jsonl_events(stdout)
+        )
 
     def _recover_from_error(
         self,

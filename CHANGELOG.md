@@ -52,6 +52,16 @@
     - `gemini` and `claude` do not take them yet: a call that passes them is rejected, not run without them.
     - The inputs are not named `model`: server.py routes `model` as a PAL model, and on a continuation copies the
       previous turn's model into it.
+  - A `codex` follow-up resumes the Codex session: `codex exec ... resume <id> -`, with only the new input on
+    stdin, so Codex keeps its own tool results and working state. Before, each follow-up started a new session
+    from PAL's text history.
+    - PAL stores the session id (from the `thread.started` event) in the assistant turn's `model_metadata`.
+    - It resumes when the thread's last answer came from `clink` with the same CLI and role; otherwise it starts a
+      new session with PAL's history, as before.
+    - If Codex no longer has the session, PAL starts a new session with PAL's history and sets
+      `cli_session_fallback` and `cli_session_fallback_reason` in the response metadata. It never uses
+      `resume --last`.
+    - The response metadata gives `cli_session_id` and `cli_session_resumed`.
 
 - Separate venvs for the server and for development. The MCP server runs on `.pal_venv`, which holds only
   `requirements.txt`. `./code_quality_checks.sh` and `./run_integration_tests.sh` use a dev venv, `.dev_venv`,

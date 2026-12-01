@@ -4,8 +4,11 @@ A fake `codex`, `gemini` and `claude` on PATH for clink tests (issue #52): no li
 Each run appends one JSON line to the log: the argv after the program name, the process folder and the stdin text.
 The fake prints what the real CLI prints in clink's output mode:
 
-- `codex exec --json`: JSONL events, starting with a `thread.started` event with a new session id
-  (FAKE_CODEX_NEW_SESSION, else a random one).
+- `codex exec --json`: JSONL events, starting with a `thread.started` event. A new session gets a new id
+  (FAKE_CODEX_NEW_SESSION, else a random one); `codex exec ... resume <id> -` keeps the id, or answers in the
+  session FAKE_CODEX_RESUMED_AS. A resume of an id in FAKE_CODEX_MISSING_SESSIONS fails before any event, as Codex
+  0.164.0 does when it finds no rollout for the id: an error on stderr and exit status 1. With
+  FAKE_CODEX_FAIL_AFTER_START set, a run starts its session and then fails with no answer.
 - `gemini -o json` and `claude --output-format json`: one JSON object.
 """
 
@@ -33,7 +36,18 @@ with open(os.environ["FAKE_CLI_LOG"], "a", encoding="utf-8") as log:
 
 reply = "FAKE_CLI_REPLY_MARK"
 if program == "codex":
-    session_id = os.environ.get("FAKE_CODEX_NEW_SESSION") or str(uuid.uuid4())
+    if "resume" in argv:
+        session_id = argv[argv.index("resume") + 1]
+        if session_id in os.environ.get("FAKE_CODEX_MISSING_SESSIONS", "").split(","):
+            sys.stderr.write(f"Error: thread/resume failed: no rollout found for thread id {session_id}\n")
+            sys.exit(1)
+        session_id = os.environ.get("FAKE_CODEX_RESUMED_AS") or session_id
+    else:
+        session_id = os.environ.get("FAKE_CODEX_NEW_SESSION") or str(uuid.uuid4())
+    if os.environ.get("FAKE_CODEX_FAIL_AFTER_START"):
+        print(json.dumps({"type": "thread.started", "thread_id": session_id}))
+        sys.stderr.write("Error: the turn failed\n")
+        sys.exit(1)
     events = [
         {"type": "thread.started", "thread_id": session_id},
         {"type": "turn.started"},
@@ -77,5 +91,11 @@ def install_fake_cli(tmp_path: Path, monkeypatch) -> FakeCLI:
     log_path = tmp_path / "fake-cli-log.jsonl"
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.setenv("FAKE_CLI_LOG", str(log_path))
-    monkeypatch.delenv("FAKE_CODEX_NEW_SESSION", raising=False)
+    for name in (
+        "FAKE_CODEX_NEW_SESSION",
+        "FAKE_CODEX_RESUMED_AS",
+        "FAKE_CODEX_MISSING_SESSIONS",
+        "FAKE_CODEX_FAIL_AFTER_START",
+    ):
+        monkeypatch.delenv(name, raising=False)
     return FakeCLI(log_path=log_path)

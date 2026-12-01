@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from clink.models import ResolvedCLIClient
 
-from .base import AgentOutput, BaseCLIAgent, CLIAgentError
+from .base import AgentOutput, BaseCLIAgent, CLIAgentError, CLISessionNotFoundError
 from .claude import ClaudeAgent
 from .codex import CodexAgent
 from .gemini import GeminiAgent
@@ -29,6 +29,7 @@ __all__ = [
     "AgentOutput",
     "BaseCLIAgent",
     "CLIAgentError",
+    "CLISessionNotFoundError",
     "agent_class_for",
     "create_agent",
 ]

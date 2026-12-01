@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import re
@@ -13,7 +14,7 @@ from mcp.types import TextContent
 from pydantic import BaseModel, Field, field_validator
 
 from clink import get_registry
-from clink.agents import AgentOutput, CLIAgentError, create_agent
+from clink.agents import AgentOutput, CLIAgentError, CLISessionNotFoundError, agent_class_for, create_agent
 from clink.models import ResolvedCLIClient, ResolvedCLIRole
 from config import TEMPERATURE_BALANCED
 from tools.models import ToolModelCategory, ToolOutput
@@ -21,6 +22,8 @@ from tools.shared.argument_errors import build_request
 from tools.shared.base_models import COMMON_FIELD_DESCRIPTIONS
 from tools.shared.exceptions import ToolExecutionError
 from tools.simple.base import SchemaBuilder, SimpleTool
+from utils.context_report import ContextReport
+from utils.conversation_memory import get_thread
 
 logger = logging.getLogger(__name__)
 
@@ -250,7 +253,6 @@ class CLinkTool(SimpleTool):
         if setting_error:
             self._raise_tool_error(setting_error)
 
-        absolute_file_paths = self.get_request_files(request)
         images = self.get_request_images(request)
         continuation_id = self.get_request_continuation_id(request)
 
@@ -274,20 +276,39 @@ class CLinkTool(SimpleTool):
             logger.exception("Failed to prepare clink prompt")
             self._raise_tool_error(f"Failed to prepare prompt: {exc}")
 
+        # Read after the prompt step, which took prompt.txt out of the request files
+        absolute_file_paths = self.get_request_files(request)
         # The caller's folder, else the client config's; None runs the CLI in the server's folder (issue #52)
         working_dir = request.working_directory_absolute_path or client_config.working_dir
         agent = create_agent(client_config)
+        run_cli = functools.partial(
+            agent.run,
+            role=role_config,
+            system_prompt=system_prompt_text if system_prompt_text.strip() else None,
+            files=absolute_file_paths,
+            images=images,
+            working_dir=working_dir,
+            model=request.cli_model or None,
+            effort=request.cli_effort or None,
+        )
+        session_id, resume_prompt = self._session_to_resume(
+            continuation_id, client_config, role_config, absolute_file_paths
+        )
+        fallback_reason: str | None = None
         try:
-            result = await agent.run(
-                role=role_config,
-                prompt=prompt_text,
-                system_prompt=system_prompt_text if system_prompt_text.strip() else None,
-                files=absolute_file_paths,
-                images=images,
-                working_dir=working_dir,
-                model=request.cli_model or None,
-                effort=request.cli_effort or None,
-            )
+            result = None
+            if session_id:
+                try:
+                    result = await run_cli(prompt=resume_prompt, session_id=session_id)
+                    # The resumed session got no PAL history, so the response reports none
+                    self._context_report = ContextReport()
+                except CLISessionNotFoundError as exc:
+                    # The CLI no longer has the session: start a new one with PAL's history (issue #52)
+                    logger.info("clink could not resume CLI session %s; starting a new session: %s", session_id, exc)
+                    fallback_reason = str(exc)
+                    session_id = None
+            if result is None:
+                result = await run_cli(prompt=prompt_text)
         except CLIAgentError as exc:
             metadata = self._build_error_metadata(client_config, exc)
             self._raise_tool_error(
@@ -297,6 +318,27 @@ class CLinkTool(SimpleTool):
 
         metadata = self._build_success_metadata(client_config, role_config, result)
         metadata["working_dir"] = str(working_dir) if working_dir else None
+        turn_metadata = None
+        if self._resumes_sessions(client_config):
+            answer_session = result.parsed.metadata.get("session_id")
+            resumed = session_id is not None and answer_session == session_id
+            if session_id and not resumed:
+                logger.warning(
+                    "CLI '%s' answered in session %s, not in %s", client_config.name, answer_session, session_id
+                )
+            metadata.update({"cli_session_id": answer_session, "cli_session_resumed": resumed})
+            if fallback_reason:
+                metadata.update({"cli_session_fallback": True, "cli_session_fallback_reason": fallback_reason})
+            # The assistant turn keeps the session, which the thread's next call resumes
+            turn_metadata = {
+                "clink": {
+                    "cli_name": client_config.name,
+                    "role": role_config.name,
+                    "session_id": answer_session,
+                    "session_resumed": resumed,
+                    "session_fallback": fallback_reason is not None,
+                }
+            }
         metadata = self._prune_metadata(metadata, client_config, reason="normal")
 
         content, metadata = self._apply_output_limit(
@@ -309,6 +351,7 @@ class CLinkTool(SimpleTool):
         model_info = {
             "provider": client_config.name,
             "model_name": result.parsed.metadata.get("model_used"),
+            "turn_metadata": turn_metadata,
         }
 
         if continuation_id:
@@ -375,6 +418,42 @@ class CLinkTool(SimpleTool):
             return "\n\n".join(sections)
         finally:
             self._active_system_prompt = ""
+
+    def _resumes_sessions(self, client: ResolvedCLIClient) -> bool:
+        return agent_class_for(client.runner or client.name).supports_resume
+
+    def _session_to_resume(
+        self,
+        continuation_id: str | None,
+        client: ResolvedCLIClient,
+        role: ResolvedCLIRole,
+        files: list[str],
+    ) -> tuple[str | None, str]:
+        """
+        The CLI session that a follow-up resumes, and the prompt for it; (None, "") for a new session (issue #52).
+
+        The thread's last turn must be a clink answer from the same CLI and role, with a session id. Otherwise the
+        session lacks a later turn (for example a chat exchange) or has another role prompt, so the call starts a
+        new session with PAL's history. The user's new turn is not stored yet: it waits for the answer (#49).
+
+        The prompt is the user's own input (the pending turn, with the prompt.txt text) and the file references:
+        no PAL history, role prompt or guidance, which the session already holds.
+        """
+        if not continuation_id or not self._resumes_sessions(client) or not self._pending_user_turn:
+            return None, ""
+        thread = get_thread(continuation_id)
+        last_turn = thread.turns[-1] if thread and thread.turns else None
+        if not last_turn or last_turn.role != "assistant" or last_turn.tool_name != self.get_name():
+            return None, ""
+        session = (last_turn.model_metadata or {}).get("clink") or {}
+        session_id = session.get("session_id")
+        if session.get("cli_name") != client.name or session.get("role") != role.name or not session_id:
+            return None, ""
+        prompt = self._pending_user_turn[0]
+        file_section = self._format_file_references(files)
+        if file_section:
+            prompt += "\n\n=== FILE REFERENCES ===\n" + file_section
+        return session_id, prompt
 
     def _cli_setting_error(self, client: ResolvedCLIClient, request: CLinkRequest) -> str | None:
         """Reject a cli_model or cli_effort that the client config does not allow, before the CLI runs (issue #52)."""

@@ -198,7 +198,7 @@ async def test_an_agent_without_support_refuses_the_settings(fake_cli):
     """The tool checks first; the agent also refuses a setting that it cannot pass, instead of dropping it."""
     client = ClinkRegistry().get_client("gemini")
 
-    with pytest.raises(CLIAgentError, match="does not take a per-call model or effort"):
+    with pytest.raises(CLIAgentError, match="does not take a per-call model"):
         await create_agent(client).run(
             role=client.get_role("default"), prompt="hi", files=[], images=[], model="gemini-2.5-pro"
         )

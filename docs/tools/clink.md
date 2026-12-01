@@ -131,6 +131,35 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 - A follow-up that switches to another CLI also inherits `cli_model` and `cli_effort` of the first call. If that
   CLI does not take them, pass `""` to clear them.
 
+### Codex sessions on a continuation
+
+Codex keeps its own sessions. A `clink` follow-up continues the Codex session, so Codex keeps its own tool
+results and working state.
+
+- PAL stores the Codex session id (from the `thread.started` event of `codex exec --json`) with each Codex
+  answer in the thread (the assistant turn's `model_metadata["clink"]`).
+- A follow-up with the same `continuation_id` resumes that session when the thread's last answer came from
+  `clink` with the same CLI and the same role:
+
+  ```
+  codex exec --json ... resume <session id> -
+  ```
+
+  - The prompt (on stdin) is only the new input (with the `prompt.txt` text) and its file references. It holds
+    no PAL history, no role prompt and no guidance: the session already has them.
+  - The response metadata has `cli_session_id` and `cli_session_resumed: true`. The history report
+    (`embedded_files`, `omitted_files`, `dropped_turns`) is empty, because Codex got no PAL history.
+- Otherwise the call starts a new Codex session with PAL's history, as before. This happens when the last answer
+  came from another tool or CLI, or the role changed.
+- If Codex no longer has the session, the resume exits with an error before the session starts. PAL then starts
+  a new session with PAL's history, and the response metadata has `cli_session_fallback: true` and
+  `cli_session_fallback_reason`. An error after the session started stays an error.
+- If Codex answers in another session than the one PAL resumed, `cli_session_resumed` is `false` and PAL logs a
+  warning. The next follow-up resumes the session of that answer.
+- PAL never uses `codex exec resume --last`: with parallel calls, the most recent session can belong to another
+  caller.
+- The thread stores the user's turn and the answer as for any other call.
+
 ## Usage Examples
 
 **Architecture Planning:**
@@ -168,7 +197,7 @@ then codereview to verify the implementation"
 
 1. **Your request** - You ask your current CLI to use `clink` with a specific CLI and role
 2. **Background execution** - PAL spawns the configured CLI (e.g., `gemini --output-format json`)
-3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt
+3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt (a Codex follow-up resumes the Codex session instead, see [Codex sessions](#codex-sessions-on-a-continuation))
 4. **CLI processing** - Gemini (or other CLI) uses its own tools: web search, file access, thinking modes
 5. **Seamless return** - Results flow back into your conversation with full context preserved
 6. **Continuation support** - Future tools and models can reference Gemini's findings via [continuation support](../context-revival.md) within PAL.
