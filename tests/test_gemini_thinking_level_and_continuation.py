@@ -124,14 +124,22 @@ class TestConfiguredLevels:
                 assert caps.supports_extended_thinking, name
 
     @needs_thinking_level
-    @pytest.mark.parametrize("thinking_mode, expected", [("low", "MEDIUM"), ("medium", "MEDIUM"), ("max", "HIGH")])
+    @pytest.mark.parametrize(
+        "thinking_mode, expected", [("minimal", "LOW"), ("low", "LOW"), ("medium", "MEDIUM"), ("max", "HIGH")]
+    )
     def test_carbon_gets_a_confirmed_level(self, provider, thinking_mode, expected):
-        # Issue #58: live calls confirmed only MEDIUM and HIGH for Gemini 4 Carbon.
+        # Issues #58 and #60: live calls confirmed LOW, MEDIUM and HIGH for Gemini 4 Carbon; MINIMAL gets HTTP 400.
         provider.client.models.generate_content.return_value = make_response("answer")
 
         provider.generate_content("hi", "gemini-4-carbon", thinking_mode=thinking_mode)
 
         assert sent_configs(provider)[0].thinking_config.thinking_level.name == expected
+
+    def test_models_that_reject_minimal_do_not_list_it(self):
+        # Issue #60: these models answer thinking_level MINIMAL with HTTP 400.
+        capabilities = GeminiModelProvider.get_all_model_capabilities(GeminiModelProvider("test-key"))
+        for name in ("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash"):
+            assert capabilities[name].effort_levels == ["low", "medium", "high"], name
 
 
 class TestMaxTokens:

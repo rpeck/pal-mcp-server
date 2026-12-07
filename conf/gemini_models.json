@@ -37,11 +37,12 @@
       ],
       "intelligence_score": 20,
       "aa_index": 60,
-      "description": "Gemini 4 Carbon (first access 2026-10-28, generally available 2026-11-10, 1M context, 32K output) - Google's strongest reasoning model, for complex software engineering, multimodal knowledge work, scientific reasoning and cybersecurity defense. AA Intelligence Index v5 60 at high (58 at medium, 54 at low), second only to Claude Fable 5.2 (62). FrontierCode 2.0 40.6, Terminal-Bench 4.0 65.2, non-hallucination 89%. Multimodal input (text, image, audio, video, PDF). $2/$10 per M until 2026-11-30, then $4/$20. Paid tier only: a free-tier Gemini key gets HTTP 429 (quota 0) for it; use a paid key or the OpenRouter route. On 2026-11-11 the Gemini API models list included it, with an output limit of 32768 tokens; no native call with a paid key yet. Thinking levels: native calls on 2026-12-07 (issue #58) accepted MEDIUM and HIGH; LOW and MINIMAL are not confirmed (HTTP 429 on the probe key), so thinking_mode minimal and low send MEDIUM. It did not keep to a thinking_budget on a long review.",
+      "description": "Gemini 4 Carbon (first access 2026-10-28, generally available 2026-11-10, 1M context, 32K output) - Google's strongest reasoning model, for complex software engineering, multimodal knowledge work, scientific reasoning and cybersecurity defense. AA Intelligence Index v5 60 at high (58 at medium, 54 at low), second only to Claude Fable 5.2 (62). FrontierCode 2.0 40.6, Terminal-Bench 4.0 65.2, non-hallucination 89%. Multimodal input (text, image, audio, video, PDF). $2/$10 per M until 2026-11-30, then $4/$20. Paid tier only: a free-tier Gemini key gets HTTP 429 (quota 0) for it; use a paid key or the OpenRouter route. On 2026-11-11 the Gemini API models list included it, with an output limit of 32768 tokens. Native calls with a paid key succeeded on 2026-12-07 (#60). Thinking levels LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60); MINIMAL is rejected (HTTP 400), so thinking_mode minimal sends LOW. On the long review of #58, HIGH used the whole output limit for thinking (65,533 thinking tokens over two requests) and MEDIUM completed.",
       "context_window": 1048576,
       "max_output_tokens": 32768,
       "supports_extended_thinking": true,
       "effort_levels": [
+        "low",
         "medium",
         "high"
       ],
@@ -69,10 +70,15 @@
       ],
       "intelligence_score": 20,
       "aa_index": 60,
-      "description": "Gemini 4 Neon (released 2026-11-18, 1M context, 64K output) - Google's newest reasoning model. AA Intelligence Index v5.0.1 59.6 at high (54.9 at medium, 61.4 at xhigh; read 2026-11-19), FrontierCode 2.0 43.3 at high, Terminal-Bench 4.0 61.6, non-hallucination 86%. Bug Hunt Bench 57 fixes of 105 at high and 63 at xhigh in the Antigravity CLI, the top of that board. Multimodal input. Paid tier; the Gemini API models list included it on 2026-11-19, output limit 65536 tokens.",
+      "description": "Gemini 4 Neon (released 2026-11-18, 1M context, 64K output) - Google's newest reasoning model. AA Intelligence Index v5.0.1 59.6 at high (54.9 at medium, 61.4 at xhigh; read 2026-11-19), FrontierCode 2.0 43.3 at high, Terminal-Bench 4.0 61.6, non-hallucination 86%. Bug Hunt Bench 57 fixes of 105 at high and 63 at xhigh in the Antigravity CLI, the top of that board. Multimodal input. Paid tier; the Gemini API models list included it on 2026-11-19, output limit 65536 tokens. Thinking levels LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60); MINIMAL is rejected (HTTP 400), so thinking_mode minimal sends LOW.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
@@ -97,10 +103,15 @@
       ],
       "intelligence_score": 20,
       "aa_index": 51,
-      "description": "Gemini 4 Hydrogen (listed by the Gemini API from 2026-11-04, 1M context, 64K output) - the fast tier of the Gemini 4 family. AA Intelligence Index v5.0.1 50.8 at high (53.9 at xhigh; read 2026-11-19), FrontierCode 2.0 36.3, Terminal-Bench 4.0 54.0, non-hallucination 91%, about 38% of Argon's cost per task. CWE-bench v2 68.1%. Bug Hunt Bench 28.3 fixes of 105 at high, below Argon. Paid tier; output limit 65536 tokens. Thinking levels: on 2026-12-07 (issue #58) the API rejected MINIMAL (HTTP 400) and accepted HIGH; LOW and MEDIUM got HTTP 503, so no effort_levels yet and PAL sends a thinking_budget.",
+      "description": "Gemini 4 Hydrogen (listed by the Gemini API from 2026-11-04, 1M context, 64K output) - the fast tier of the Gemini 4 family. AA Intelligence Index v5.0.1 50.8 at high (53.9 at xhigh; read 2026-11-19), FrontierCode 2.0 36.3, Terminal-Bench 4.0 54.0, non-hallucination 91%, about 38% of Argon's cost per task. CWE-bench v2 68.1%. Bug Hunt Bench 28.3 fixes of 105 at high, below Argon. Paid tier; output limit 65536 tokens. Thinking levels LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60); MINIMAL is rejected (HTTP 400), so thinking_mode minimal sends LOW.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
@@ -287,10 +298,15 @@
         "medium": 30,
         "high": 31
       },
-      "description": "Newest fast model (1M context) - AA Intelligence Index v5 31 (high; 23 at low, 30 at medium), newer than 3.7 Flash; accepts text, image, audio and video. Supports thinking. Developer free tier. Thinking levels: on 2026-12-07 (issue #58) the API rejected MINIMAL (HTTP 400); the other levels got HTTP 503 or 429, so no effort_levels yet and PAL sends a thinking_budget.",
+      "description": "Newest fast model (1M context) - AA Intelligence Index v5 31 (high; 23 at low, 30 at medium), newer than 3.7 Flash; accepts text, image, audio and video. Supports thinking. Developer free tier. Thinking levels LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60); MINIMAL is rejected (HTTP 400), so thinking_mode minimal sends LOW.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
@@ -310,10 +326,15 @@
         "flash3.7"
       ],
       "intelligence_score": 14,
-      "description": "Newest fast model (1M context) - near-frontier benchmarks (GPQA-Diamond ~94.8, AA Intelligence Index v4.3 40, no v5 value), rapid iterations, supports thinking. Developer free tier. Thinking levels: on 2026-12-07 (issue #58) the API rejected MINIMAL (HTTP 400); the other levels got HTTP 503 or 429, so no effort_levels yet and PAL sends a thinking_budget.",
+      "description": "Newest fast model (1M context) - near-frontier benchmarks (GPQA-Diamond ~94.8, AA Intelligence Index v4.3 40, no v5 value), rapid iterations, supports thinking. Developer free tier. Thinking levels LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60); MINIMAL is rejected (HTTP 400), so thinking_mode minimal sends LOW.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
@@ -417,10 +438,16 @@
         "flashlite3.1"
       ],
       "intelligence_score": 9,
-      "description": "Cost-efficient (1M context) - lightweight, supports thinking. Developer free tier.",
+      "description": "Cost-efficient (1M context) - lightweight, supports thinking. Developer free tier. Thinking levels MINIMAL, LOW, MEDIUM and HIGH confirmed by native calls on 2026-12-07 (issues #58 and #60).",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
