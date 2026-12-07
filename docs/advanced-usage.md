@@ -152,6 +152,15 @@ continuation token and token usage (prompt, thinking and output tokens) when it 
 follows the continuation tokens itself (the SDK's `automatic_continuation` is off), so that each request
 of a long call shows in the log.
 
+**Output budget.** Thinking tokens count against the output limit of a Gemini call. When the tool gives no
+`max_output_tokens`, PAL sends the model's `output_token_budget` from `conf/gemini_models.json`, if it has one;
+otherwise the API default applies. Gemini 4 Carbon has `output_token_budget: 262144`: at `HIGH` on the long
+review of issue #58 it stopped at the API default total of 65,536 tokens with an empty answer, and with
+262144 it finished in about 9 minutes (60,917 thinking and 5,910 answer tokens). A larger budget lets a call
+think longer, so a call can take longer than before. If a call takes longer than the tool-call timeout of
+the MCP client, raise that timeout or use a lower `thinking_mode`. The budget does not change
+`max_output_tokens` in the conf, which sets the model's ranking.
+
 ### How to Use Thinking Modes
 
 **Claude automatically selects appropriate thinking modes**, but you can override this by explicitly requesting a specific mode in your prompts. Remember: higher thinking modes = more tokens = higher cost but better quality:

@@ -212,9 +212,13 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
             candidate_count=1,
         )
 
-        # Add max output tokens if specified
+        # Add max output tokens if specified. Otherwise send the model's output_token_budget, if it has one:
+        # the API default was too small for Gemini 4 Carbon at HIGH on a long review (issue #58). Thinking
+        # tokens count against this limit. The continuation requests keep the value (model_copy below).
         if max_output_tokens:
             generation_config.max_output_tokens = max_output_tokens
+        elif capabilities.output_token_budget > 0:
+            generation_config.max_output_tokens = capabilities.output_token_budget
 
         # Add thinking configuration for models that support it. A model that declares effort_levels gets a
         # thinking level; the other thinking models get a budget, a fraction of max_thinking_tokens.
