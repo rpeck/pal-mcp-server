@@ -2,7 +2,8 @@
 
 import base64
 import logging
-from typing import TYPE_CHECKING, ClassVar, Optional
+import time
+from typing import TYPE_CHECKING, Any, ClassVar, Optional
 
 if TYPE_CHECKING:
     from tools.models import ToolModelCategory
@@ -12,13 +13,28 @@ from google.genai import types
 
 from utils.env import get_env
 from utils.image_utils import validate_image
+from utils.model_calls import raise_if_cancelled
 
 from .base import ModelProvider
 from .registries.gemini import GeminiModelRegistry
 from .registry_provider_mixin import RegistryBackedProviderMixin
 from .shared import ModelCapabilities, ModelResponse, ProviderType
+from .shared.effort import resolve_reasoning_effort
 
 logger = logging.getLogger(__name__)
+
+# google-genai 3.x follows continuation tokens itself and merges the parts into one response. PAL turns
+# that off and follows the tokens in generate_content, so that it can log each request (issue #58).
+_SDK_HAS_CONTINUATION = "automatic_continuation" in getattr(types.GenerateContentConfig, "model_fields", {})
+_SDK_HAS_THINKING_LEVEL = "thinking_level" in getattr(types.ThinkingConfig, "model_fields", {})
+
+
+class GeminiThinkingExhaustedError(RuntimeError):
+    """The model used its whole output limit for thinking, so the answer is empty.
+
+    generate_content raises it after the request, outside the retry loop: a retry with the same settings
+    takes as long and fails in the same way.
+    """
 
 
 class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
@@ -41,6 +57,14 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
         "high": 0.67,  # 67% of max - complex analysis
         "max": 1.0,  # 100% of max - full thinking budget
     }
+
+    # Gemini thinking levels for the effort names in providers/shared/effort.py. A model that declares
+    # effort_levels gets ThinkingConfig(thinking_level=...) instead of a thinking_budget: Gemini 4 did not
+    # keep to a thinking_budget on a long review (issue #58). "max" clamps to the highest declared level.
+    THINKING_LEVELS = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
+
+    # The most generateContent requests (the first one and its continuations) for one call.
+    MAX_CONTINUATION_REQUESTS = 16
 
     def __init__(self, api_key: str, **kwargs):
         """Initialize Gemini provider with API key and optional base URL."""
@@ -192,115 +216,42 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
         if max_output_tokens:
             generation_config.max_output_tokens = max_output_tokens
 
-        # Add thinking configuration for models that support it
-        if capabilities.supports_extended_thinking and effective_thinking_mode in self.THINKING_BUDGETS:
+        # Add thinking configuration for models that support it. A model that declares effort_levels gets a
+        # thinking level; the other thinking models get a budget, a fraction of max_thinking_tokens.
+        reasoning_effort, thinking_level = self._resolve_thinking_level(effective_thinking_mode, capabilities)
+        thinking_description = None
+        if thinking_level:
+            generation_config.thinking_config = types.ThinkingConfig(thinking_level=thinking_level)
+            thinking_description = f"thinking_level={thinking_level}"
+        elif capabilities.supports_extended_thinking and effective_thinking_mode in self.THINKING_BUDGETS:
             # Get model's max thinking tokens and calculate actual budget
             model_config = capability_map.get(resolved_model_name)
             if model_config and model_config.max_thinking_tokens > 0:
                 max_thinking_tokens = model_config.max_thinking_tokens
                 actual_thinking_budget = int(max_thinking_tokens * self.THINKING_BUDGETS[effective_thinking_mode])
                 generation_config.thinking_config = types.ThinkingConfig(thinking_budget=actual_thinking_budget)
+                thinking_description = f"thinking_budget={actual_thinking_budget}"
 
-        # Retry logic with progressive delays
+        if _SDK_HAS_CONTINUATION:
+            generation_config.automatic_continuation = False
+
+        # Retry logic with progressive delays. Each generateContent request has its own retries, so a failed
+        # continuation request resumes from its continuation token, not from the start.
         max_retries = 4  # Total of 4 attempts
         retry_delays = [1, 3, 5, 8]  # Progressive delays: 1s, 3s, 5s, 8s
         attempt_counter = {"value": 0}
-
-        def _attempt() -> ModelResponse:
-            attempt_counter["value"] += 1
-            response = self.client.models.generate_content(
-                model=resolved_model_name,
-                contents=contents,
-                config=generation_config,
-            )
-
-            usage = self._extract_usage(response)
-
-            finish_reason_str = "UNKNOWN"
-            is_blocked_by_safety = False
-            safety_feedback_details = None
-
-            if response.candidates:
-                candidate = response.candidates[0]
-
-                try:
-                    finish_reason_enum = candidate.finish_reason
-                    if finish_reason_enum:
-                        try:
-                            finish_reason_str = finish_reason_enum.name
-                        except AttributeError:
-                            finish_reason_str = str(finish_reason_enum)
-                    else:
-                        finish_reason_str = "STOP"
-                except AttributeError:
-                    finish_reason_str = "STOP"
-
-                if not response.text:
-                    try:
-                        safety_ratings = candidate.safety_ratings
-                        if safety_ratings:
-                            for rating in safety_ratings:
-                                try:
-                                    if rating.blocked:
-                                        is_blocked_by_safety = True
-                                        category_name = "UNKNOWN"
-                                        probability_name = "UNKNOWN"
-
-                                        try:
-                                            category_name = rating.category.name
-                                        except (AttributeError, TypeError):
-                                            pass
-
-                                        try:
-                                            probability_name = rating.probability.name
-                                        except (AttributeError, TypeError):
-                                            pass
-
-                                        safety_feedback_details = (
-                                            f"Category: {category_name}, Probability: {probability_name}"
-                                        )
-                                        break
-                                except (AttributeError, TypeError):
-                                    continue
-                    except (AttributeError, TypeError):
-                        pass
-
-            elif response.candidates is not None and len(response.candidates) == 0:
-                is_blocked_by_safety = True
-                finish_reason_str = "SAFETY"
-                safety_feedback_details = "Prompt blocked, reason unavailable"
-
-                try:
-                    prompt_feedback = response.prompt_feedback
-                    if prompt_feedback and prompt_feedback.block_reason:
-                        try:
-                            block_reason_name = prompt_feedback.block_reason.name
-                        except AttributeError:
-                            block_reason_name = str(prompt_feedback.block_reason)
-                        safety_feedback_details = f"Prompt blocked, reason: {block_reason_name}"
-                except (AttributeError, TypeError):
-                    pass
-
-            return ModelResponse(
-                content=response.text,
-                usage=usage,
-                model_name=resolved_model_name,
-                friendly_name="Gemini",
-                provider=ProviderType.GOOGLE,
-                metadata={
-                    "thinking_mode": effective_thinking_mode if capabilities.supports_extended_thinking else None,
-                    "finish_reason": finish_reason_str,
-                    "is_blocked_by_safety": is_blocked_by_safety,
-                    "safety_feedback": safety_feedback_details,
-                },
-            )
+        log_prefix = f"Gemini API ({resolved_model_name})"
 
         try:
-            return self._run_with_retries(
-                operation=_attempt,
-                max_attempts=max_retries,
-                delays=retry_delays,
-                log_prefix=f"Gemini API ({resolved_model_name})",
+            responses = self._generate_with_continuation(
+                model_name=resolved_model_name,
+                contents=contents,
+                generation_config=generation_config,
+                thinking_description=thinking_description,
+                max_retries=max_retries,
+                retry_delays=retry_delays,
+                attempt_counter=attempt_counter,
+                log_prefix=log_prefix,
             )
         except Exception as exc:
             attempts = max(attempt_counter["value"], 1)
@@ -309,6 +260,277 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
                 f"{'s' if attempts > 1 else ''}: {exc}"
             )
             raise RuntimeError(error_msg) from exc
+
+        response = responses[-1]
+        text = "".join(self._response_text(r) for r in responses)
+        usage = self._sum_usage(responses)
+
+        finish_reason_str = "UNKNOWN"
+        is_blocked_by_safety = False
+        safety_feedback_details = None
+
+        if response.candidates:
+            candidate = response.candidates[0]
+
+            try:
+                finish_reason_enum = candidate.finish_reason
+                if finish_reason_enum:
+                    try:
+                        finish_reason_str = finish_reason_enum.name
+                    except AttributeError:
+                        finish_reason_str = str(finish_reason_enum)
+                else:
+                    finish_reason_str = "STOP"
+            except AttributeError:
+                finish_reason_str = "STOP"
+
+            if not text:
+                try:
+                    safety_ratings = candidate.safety_ratings
+                    if safety_ratings:
+                        for rating in safety_ratings:
+                            try:
+                                if rating.blocked:
+                                    is_blocked_by_safety = True
+                                    category_name = "UNKNOWN"
+                                    probability_name = "UNKNOWN"
+
+                                    try:
+                                        category_name = rating.category.name
+                                    except (AttributeError, TypeError):
+                                        pass
+
+                                    try:
+                                        probability_name = rating.probability.name
+                                    except (AttributeError, TypeError):
+                                        pass
+
+                                    safety_feedback_details = (
+                                        f"Category: {category_name}, Probability: {probability_name}"
+                                    )
+                                    break
+                            except (AttributeError, TypeError):
+                                continue
+                except (AttributeError, TypeError):
+                    pass
+
+        elif response.candidates is not None and len(response.candidates) == 0:
+            is_blocked_by_safety = True
+            finish_reason_str = "SAFETY"
+            safety_feedback_details = "Prompt blocked, reason unavailable"
+
+            try:
+                prompt_feedback = response.prompt_feedback
+                if prompt_feedback and prompt_feedback.block_reason:
+                    try:
+                        block_reason_name = prompt_feedback.block_reason.name
+                    except AttributeError:
+                        block_reason_name = str(prompt_feedback.block_reason)
+                    safety_feedback_details = f"Prompt blocked, reason: {block_reason_name}"
+            except (AttributeError, TypeError):
+                pass
+
+        if finish_reason_str == "MAX_TOKENS":
+            thinking_tokens = usage.get("thinking_tokens", 0)
+            output_tokens = usage.get("output_tokens", 0)
+            if not text.strip():
+                # Outside the retries on purpose: the same request again thinks as long and fails the same way.
+                raise GeminiThinkingExhaustedError(
+                    f"Gemini model {resolved_model_name} used its whole output limit for thinking "
+                    f"({thinking_tokens:,} thinking tokens, {output_tokens:,} answer tokens, "
+                    f"finish_reason=MAX_TOKENS), so the answer is empty. Send the request again with a lower "
+                    f"thinking_mode (for example 'medium' or 'low'), or with a smaller or narrower request."
+                )
+            logger.warning(
+                "%s: the answer stopped at the output limit (finish_reason=MAX_TOKENS, %s thinking tokens, "
+                "%s answer tokens); the answer can be incomplete",
+                log_prefix,
+                f"{thinking_tokens:,}",
+                f"{output_tokens:,}",
+            )
+
+        return ModelResponse(
+            content=text,
+            usage=usage,
+            model_name=resolved_model_name,
+            friendly_name="Gemini",
+            provider=ProviderType.GOOGLE,
+            metadata={
+                "thinking_mode": effective_thinking_mode if capabilities.supports_extended_thinking else None,
+                "reasoning_effort": reasoning_effort,
+                "thinking_level": thinking_level,
+                "finish_reason": finish_reason_str,
+                "is_blocked_by_safety": is_blocked_by_safety,
+                "safety_feedback": safety_feedback_details,
+                "request_count": len(responses),
+            },
+        )
+
+    def _resolve_thinking_level(
+        self, thinking_mode: Optional[str], capabilities: ModelCapabilities
+    ) -> tuple[Optional[str], Optional[str]]:
+        """Return (effort, Gemini thinking level) to send, or (None, None) to use the thinking budget.
+
+        A model gets a level only when it supports thinking and declares effort_levels. The tool's
+        thinking_mode is clamped to those levels (see providers/shared/effort.py).
+        """
+        if not capabilities.supports_extended_thinking or not capabilities.effort_levels:
+            return None, None
+        if not _SDK_HAS_THINKING_LEVEL:
+            logger.warning(
+                "google-genai %s has no ThinkingConfig.thinking_level; %s gets a thinking_budget. "
+                "Update google-genai to send thinking levels.",
+                getattr(genai, "__version__", "unknown"),
+                capabilities.model_name,
+            )
+            return None, None
+        effort = resolve_reasoning_effort(thinking_mode, capabilities)
+        thinking_level = self.THINKING_LEVELS.get(effort) if effort else None
+        return (effort, thinking_level) if thinking_level else (None, None)
+
+    def _generate_with_continuation(
+        self,
+        *,
+        model_name: str,
+        contents: list,
+        generation_config: types.GenerateContentConfig,
+        thinking_description: Optional[str],
+        max_retries: int,
+        retry_delays: list[float],
+        attempt_counter: dict,
+        log_prefix: str,
+    ) -> list[Any]:
+        """Send the request, then follow continuation tokens until the model finishes.
+
+        Returns the response of each generateContent request, in order. PAL follows the tokens itself
+        (automatic_continuation is off) so that it can log each request: when it starts, and its finish
+        reason, continuation token and token usage when it ends. Without these logs, a long Gemini call
+        looked like a hang (issue #58).
+        """
+        responses: list[Any] = []
+        config = generation_config
+
+        while True:
+            request_number = len(responses) + 1
+            if request_number > 1:
+                raise_if_cancelled()  # The client canceled the call during the previous request.
+
+            logger.info(
+                "%s: request %d started (%s)",
+                log_prefix,
+                request_number,
+                "continuation" if request_number > 1 else (thinking_description or "no thinking config"),
+            )
+            started = time.monotonic()
+
+            def _attempt(request_config=config):
+                attempt_counter["value"] += 1
+                return self.client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=request_config,
+                )
+
+            response = self._run_with_retries(
+                operation=_attempt,
+                max_attempts=max_retries,
+                delays=retry_delays,
+                log_prefix=log_prefix,
+            )
+            responses.append(response)
+
+            continuation_token = self._continuation_token(response)
+            self._log_request_result(log_prefix, request_number, response, continuation_token, started)
+
+            if not continuation_token:
+                return responses
+            if request_number >= self.MAX_CONTINUATION_REQUESTS:
+                raise RuntimeError(
+                    f"the model still asked for a continuation after {request_number} requests; " "PAL stopped the call"
+                )
+            config = generation_config.model_copy(update={"continuation_token": continuation_token})
+
+    @staticmethod
+    def _finish_reason_name(response) -> Optional[str]:
+        """Return the finish reason name of the first candidate, or None when there is none."""
+        try:
+            finish_reason = response.candidates[0].finish_reason
+        except (AttributeError, IndexError, TypeError):
+            return None
+        if finish_reason is None:
+            return None
+        return getattr(finish_reason, "name", None) or str(finish_reason)
+
+    @classmethod
+    def _continuation_token(cls, response) -> Optional[bytes]:
+        """Return the continuation token to resume from, or None when the generation is complete.
+
+        Follows the rule of google-genai 3.x: resume only when the first candidate has a token and its
+        finish reason is CONTINUATION or absent. An older SDK has no continuation_token field, so the
+        result is None.
+        """
+        if not _SDK_HAS_CONTINUATION:
+            return None
+        try:
+            candidate = response.candidates[0]
+        except (AttributeError, IndexError, TypeError):
+            return None
+        token = getattr(candidate, "continuation_token", None)
+        if not token or not isinstance(token, (bytes, str)):
+            return None
+        if cls._finish_reason_name(response) in (None, "CONTINUATION"):
+            return token
+        return None
+
+    def _log_request_result(self, log_prefix: str, request_number: int, response, continuation_token, started) -> None:
+        """Log the finish reason, the continuation token and the token usage of one generateContent request."""
+        usage = self._extract_usage(response)
+
+        def count(key: str) -> str:
+            value = usage.get(key)
+            return f"{value:,}" if isinstance(value, int) else "?"
+
+        logger.info(
+            "%s: request %d ended after %.1fs: finish_reason=%s continuation_token=%s "
+            "prompt_tokens=%s thinking_tokens=%s output_tokens=%s",
+            log_prefix,
+            request_number,
+            time.monotonic() - started,
+            self._finish_reason_name(response) or "none",
+            "yes" if continuation_token else "no",
+            count("input_tokens"),
+            count("thinking_tokens"),
+            count("output_tokens"),
+        )
+
+    @staticmethod
+    def _response_text(response) -> str:
+        """Return the answer text of one response (thought parts are not included), or an empty string."""
+        try:
+            return response.text or ""
+        except (AttributeError, ValueError):
+            return ""
+
+    def _sum_usage(self, responses: list[Any]) -> dict[str, int]:
+        """Add up the token usage of the requests of one call.
+
+        The output and thinking tokens of each request are added. The input tokens come from the first
+        request, as in google-genai, which reports the prompt of the initial request for a continued call.
+        """
+        if len(responses) == 1:
+            return self._extract_usage(responses[0])
+
+        usage: dict[str, int] = {}
+        per_request = [self._extract_usage(r) for r in responses]
+        if "input_tokens" in per_request[0]:
+            usage["input_tokens"] = per_request[0]["input_tokens"]
+        for key in ("output_tokens", "thinking_tokens"):
+            values = [u[key] for u in per_request if key in u]
+            if values:
+                usage[key] = sum(values)
+        if "input_tokens" in usage and "output_tokens" in usage:
+            usage["total_tokens"] = usage["input_tokens"] + usage["output_tokens"]
+        return usage
 
     def get_provider_type(self) -> ProviderType:
         """Get the provider type."""
@@ -340,6 +562,14 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
                     if value is not None:
                         output_tokens = value
                         usage["output_tokens"] = value
+                except (AttributeError, TypeError):
+                    pass
+
+                # Thinking tokens count against the output limit, but not in candidates_token_count.
+                try:
+                    value = metadata.thoughts_token_count
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        usage["thinking_tokens"] = value
                 except (AttributeError, TypeError):
                     pass
 

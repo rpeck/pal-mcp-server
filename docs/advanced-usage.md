@@ -135,10 +135,22 @@ example, OpenAI's Chat Completions API accepts `low` to `xhigh` for the GPT-6 mo
 | OpenAI (native) | `reasoning_effort` on Chat Completions; `reasoning.effort` on the Responses API |
 | OpenRouter | `reasoning_effort` |
 | Anthropic (native) | adaptive thinking with `output_config.effort`; no `temperature` (current Claude models reject sampling parameters and fixed thinking budgets) |
-| Gemini | the token budgets in the table above |
+| Gemini (native) | `thinking_config.thinking_level` (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`; `max` becomes `HIGH`) for a model with `effort_levels`; the token budgets in the table above for the other Gemini models |
 
 A model without `effort_levels` gets no effort parameter, so its request does not change. The effort
 that PAL sent is recorded as `reasoning_effort` in the response metadata.
+
+**Gemini 4 and thinking budgets (issue #58).** Gemini 4 Carbon did not keep to a `thinking_budget` on a long
+review: it thought until it reached its output limit and returned an empty answer. For this reason, a Gemini
+model with `effort_levels` gets a thinking level, not a budget. On that review, `HIGH` also used the whole
+output limit and `MEDIUM` completed, so send a lower `thinking_mode` for a long request. When a Gemini answer is
+empty because the model used its whole output limit for thinking (`finish_reason=MAX_TOKENS`), PAL reports
+that as its own error, with the token counts, and does not retry the request.
+
+PAL logs each Gemini `generateContent` request in `logs/mcp_server.log`: when it starts, and its finish reason,
+continuation token and token usage (prompt, thinking and output tokens) when it ends. With google-genai 3.x, PAL
+follows the continuation tokens itself (the SDK's `automatic_continuation` is off), so that each request
+of a long call shows in the log.
 
 ### How to Use Thinking Modes
 
