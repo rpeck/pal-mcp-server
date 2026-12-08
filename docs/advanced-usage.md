@@ -168,9 +168,10 @@ When you set `output_token_budget` for a model:
 - **Use the highest value that a live call confirms the API accepts** for the model.
 - **To spend less, lower `thinking_mode`,** not the budget.
 
-Gemini 4 Carbon has `output_token_budget: 262144`. At `HIGH` on the long review of issue #58, it stopped at the
-API default total of 65,536 tokens with an empty answer. With 262144 it finished in about 9 minutes, with
-60,917 thinking and 5,910 answer tokens.
+Gemini 4 Carbon, Neon and Hydrogen have `output_token_budget: 1048576`. The API accepted every value up to
+1048576, the highest value tested, for these models. At `HIGH` on the long review of issue #58, Carbon stopped
+at the API default total of 65,536 tokens with an empty answer. With 262144 it finished in about 9 minutes,
+with 60,917 thinking and 5,910 answer tokens.
 
 A larger budget lets a call think longer, so a call can take longer than before. If a call takes longer than
 the tool-call timeout of the MCP client, raise that timeout or use a lower `thinking_mode`. The budget does
