@@ -53,6 +53,15 @@ class ModelCapabilities:
     context_window: int = 0
     max_output_tokens: int = 0
     max_thinking_tokens: int = 0
+    # The max_output_tokens value that the provider sends when the tool gives none (0: send none, so the API
+    # default applies). Only the Gemini provider reads it. Thinking tokens count against it. It is separate
+    # from max_output_tokens, which describes the model for ranking and token allocation.
+    # Set it high: it is a ceiling, and only produced tokens are billed. A low budget wastes the whole call:
+    # the model thinks until the budget ends and gives no answer (MAX_TOKENS). Give a larger budget to a
+    # stronger model and to a model that runs at a higher thinking level; to spend less, lower thinking_mode.
+    # Gemini 4 Carbon at thinking level HIGH stopped at the API default total of 65,536 tokens on a long
+    # review, and finished with 262144 (issue #58).
+    output_token_budget: int = 0
 
     # Capability flags
     supports_extended_thinking: bool = False

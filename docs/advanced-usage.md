@@ -152,6 +152,31 @@ continuation token and token usage (prompt, thinking and output tokens) when it 
 follows the continuation tokens itself (the SDK's `automatic_continuation` is off), so that each request
 of a long call shows in the log.
 
+**Output budget.** Thinking tokens count against the output limit of a Gemini call. No PAL tool lets the
+caller set this limit. PAL sends the model's `output_token_budget` from `conf/gemini_models.json`, if it has one;
+otherwise the API default applies.
+
+When you set `output_token_budget` for a model:
+
+- **Set it high.** It is a ceiling, not a target. The model produces only the tokens that it needs, and only
+  produced tokens are billed.
+- **Do not set it low to save tokens.** With a low budget, the model spends the budget on thinking, stops
+  with `finish_reason=MAX_TOKENS`, and gives no answer. Then the whole call is wasted.
+- **Give a larger budget to a model that thinks more:** a stronger model, and a model that runs at a higher
+  thinking level. The budget is for each model, not for each level, so set it for the highest level that the
+  model runs at.
+- **Use the highest value that a live call confirms the API accepts** for the model.
+- **To spend less, lower `thinking_mode`,** not the budget.
+
+Gemini 4 Carbon, Neon and Hydrogen have `output_token_budget: 1048576`. The API accepted every value up to
+1048576, the highest value tested, for these models. At `HIGH` on the long review of issue #58, Carbon stopped
+at the API default total of 65,536 tokens with an empty answer. With 262144 it finished in about 9 minutes,
+with 60,917 thinking and 5,910 answer tokens.
+
+A larger budget lets a call think longer, so a call can take longer than before. If a call takes longer than
+the tool-call timeout of the MCP client, raise that timeout or use a lower `thinking_mode`. The budget does
+not change `max_output_tokens` in the conf, which sets the model's ranking.
+
 ### How to Use Thinking Modes
 
 **Claude automatically selects appropriate thinking modes**, but you can override this by explicitly requesting a specific mode in your prompts. Remember: higher thinking modes = more tokens = higher cost but better quality:
