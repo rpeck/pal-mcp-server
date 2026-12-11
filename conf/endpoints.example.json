@@ -1,0 +1,157 @@
+{
+  "_README": "Example endpoint profiles for ENDPOINTS_CONFIG_PATH. Copy this file outside the repository, keep only the endpoints you run, and replace the placeholders. The served_id values are the IDs that the servers reported in the 2026-12-11 tests (docs/model_routes.md); check yours with GET <base_url>/models. See docs/endpoint_profiles.md.",
+  "endpoints": [
+    {
+      "name": "mac-llamacpp",
+      "engine": "llamacpp",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "auth": {
+        "type": "bearer",
+        "env": "LLAMACPP_API_KEY"
+      },
+      "models": [
+        {
+          "served_id": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "family": "qwen4-35b-a3b",
+          "quantization": "UD-Q4_K_M",
+          "artifact": "unsloth/Qwen4-35B-A3B-GGUF",
+          "runtime": "llama.cpp b13171",
+          "aliases": [
+            "local-qwen4"
+          ],
+          "context_window": 65536,
+          "max_output_tokens": 16384,
+          "supports_extended_thinking": true,
+          "supports_function_calling": true,
+          "supports_images": true,
+          "max_image_size_mb": 20,
+          "effort_levels": [
+            "none",
+            "low",
+            "high",
+            "xhigh"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lan-splash",
+      "engine": "splash",
+      "base_url": "http://LAN-HOST:8090/v1",
+      "auth": {
+        "type": "bearer",
+        "env": "LAN_SPLASH_API_KEY"
+      },
+      "connect_timeout_s": 5,
+      "models": [
+        {
+          "served_id": "local/inkling-2-mini",
+          "family": "inkling-2-mini",
+          "quantization": "UD-Q4_K_M",
+          "artifact": "unsloth/Inkling-2-Mini-GGUF",
+          "runtime": "Splash 1.8.0",
+          "context_window": 65536,
+          "max_output_tokens": 16384,
+          "supports_extended_thinking": true,
+          "supports_function_calling": true,
+          "supports_images": true,
+          "max_image_size_mb": 20,
+          "effort_levels": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mac-lmstudio",
+      "engine": "lmstudio",
+      "base_url": "http://127.0.0.1:1234/v1",
+      "models": [
+        {
+          "served_id": "qwen4-35b-a3b-gguf",
+          "family": "qwen4-35b-a3b",
+          "quantization": "UD-Q4_K_M",
+          "context_window": 65536,
+          "max_output_tokens": 16384,
+          "supports_extended_thinking": true,
+          "supports_function_calling": true,
+          "supports_images": true,
+          "max_image_size_mb": 20,
+          "effort_levels": [
+            "none",
+            "low",
+            "high",
+            "xhigh"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foundry-eastus",
+      "engine": "azure-foundry",
+      "base_url": "https://YOUR-RESOURCE.openai.azure.com/openai/v1",
+      "auth": {
+        "type": "api-key",
+        "env": "AZURE_FOUNDRY_API_KEY"
+      },
+      "models": [
+        {
+          "served_id": "YOUR-DEPLOYMENT-NAME",
+          "context_window": 131072,
+          "max_output_tokens": 16384
+        }
+      ]
+    },
+    {
+      "name": "aml-qwen4",
+      "engine": "azure-ml",
+      "base_url": "https://YOUR-ENDPOINT.YOUR-REGION.inference.ml.azure.com/v1",
+      "auth": {
+        "type": "entra",
+        "scope": "https://ml.azure.com/.default"
+      },
+      "headers": {
+        "azureml-model-deployment": "blue"
+      },
+      "models": [
+        {
+          "served_id": "Qwen/Qwen4-35B-A3B-FP8",
+          "family": "qwen4-35b-a3b",
+          "quantization": "FP8",
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "supports_extended_thinking": true,
+          "supports_function_calling": true,
+          "supports_images": true,
+          "max_image_size_mb": 20
+        }
+      ]
+    },
+    {
+      "name": "sagemaker-qwen4",
+      "engine": "sagemaker",
+      "region": "us-east-1",
+      "profile": "YOUR-AWS-PROFILE",
+      "endpoint_name": "qwen4-35b-a3b",
+      "models": [
+        {
+          "served_id": "Qwen/Qwen4-35B-A3B-FP8",
+          "family": "qwen4-35b-a3b",
+          "quantization": "FP8",
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "supports_extended_thinking": true,
+          "supports_function_calling": true,
+          "supports_images": true,
+          "max_image_size_mb": 20
+        }
+      ]
+    }
+  ]
+}

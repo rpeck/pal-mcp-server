@@ -67,6 +67,13 @@ PERPLEXITY_API_KEY=your_perplexity_api_key_here    # Perplexity Sonar - api.perp
 # Each also honors <PROVIDER>_ALLOWED_MODELS / _DISALLOWED_MODELS / _MODELS_CONFIG_PATH.
 ```
 
+**Endpoint profiles (local, LAN and cloud model servers)**
+```env
+# Named servers, each with its own address, credential and exact model IDs: Ollama, LM Studio, llama.cpp, MLX,
+# oMLX, Splash, vLLM, Azure Foundry, Azure ML, Bedrock, SageMaker. See docs/endpoint_profiles.md.
+ENDPOINTS_CONFIG_PATH=/path/to/your/endpoints.json
+```
+
 **Option 2: OpenRouter (Access multiple models through one API)**
 ```env
 # OpenRouter for unified model access

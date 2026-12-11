@@ -50,6 +50,7 @@ class ModelProviderRegistry:
         ProviderType.NVIDIA,  # Direct NVIDIA (Nemotron) access
         ProviderType.PERPLEXITY,  # Direct Perplexity access
         ProviderType.DIAL,  # DIAL unified API access
+        ProviderType.ENDPOINTS,  # Named endpoint profiles: local, LAN and cloud model servers (ENDPOINTS_CONFIG_PATH)
         ProviderType.CHATGPT,  # ChatGPT-plan models via the Codex CLI (slower: one process per call)
         ProviderType.CUSTOM,  # Local/self-hosted models
         ProviderType.OPENROUTER,  # Catch-all for cloud models
@@ -169,6 +170,15 @@ class ModelProviderRegistry:
         elif provider_type == ProviderType.CHATGPT:
             # Authenticates through the Codex CLI's own ChatGPT login, so there is no API key.
             provider = provider_class(api_key="")
+        elif provider_type == ProviderType.ENDPOINTS:
+            # Each endpoint profile carries its own credential settings; there is no provider-wide key.
+            if not get_env("ENDPOINTS_CONFIG_PATH"):
+                return None
+            try:
+                provider = provider_class(api_key="")
+            except ValueError as exc:
+                logging.error("Endpoint profiles disabled: %s", exc)
+                return None
         else:
             if not api_key:
                 return None

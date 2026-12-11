@@ -1,5 +1,6 @@
 """Custom API provider implementation."""
 
+import dataclasses
 import logging
 
 from utils.env import get_env
@@ -105,6 +106,14 @@ class CustomProvider(OpenAICompatibleProvider):
             registry_entry.provider = ProviderType.CUSTOM
             return registry_entry
 
+        if ":" in canonical_name:
+            base_entry = self._registry.resolve(canonical_name.split(":", 1)[0])
+            if base_entry:
+                # Same model family, another tag: the untagged entry's limits, under the exact tagged name.
+                return dataclasses.replace(
+                    base_entry, model_name=canonical_name, provider=ProviderType.CUSTOM, aliases=[]
+                )
+
         logging.debug(
             "Custom provider cannot resolve model '%s'; ensure it is declared in custom_models.json",
             canonical_name,
@@ -137,18 +146,11 @@ class CustomProvider(OpenAICompatibleProvider):
             return resolved
 
         if ":" in model_name:
-            base_model = model_name.split(":")[0]
-            logging.debug(f"Stripped version tag from '{model_name}' -> '{base_model}'")
-
-            base_config = self._registry.resolve(base_model)
-            if base_config:
-                logging.debug("Resolved base model '%s' to '%s'", base_model, base_config.model_name)
-                resolved = base_config.model_name
-                self._alias_cache[cache_key] = resolved
-                self._alias_cache.setdefault(resolved.lower(), resolved)
-                return resolved
-            self._alias_cache[cache_key] = base_model
-            return base_model
+            # A tag such as "qwen4:35b-a3b-q8_0" names a different build (quantization, size) on the server.
+            # Keep the whole name on the wire; _lookup_capabilities uses the untagged entry's capabilities.
+            # (Before 2026-12, PAL sent the untagged name, so the server loaded another model.)
+            self._alias_cache[cache_key] = model_name
+            return model_name
 
         logging.debug(f"Model '{model_name}' not found in registry, using as-is")
         # Attempt to resolve via OpenRouter registry so aliases still map cleanly

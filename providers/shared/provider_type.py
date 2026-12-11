@@ -22,6 +22,7 @@ class ProviderType(Enum):
     NVIDIA = "nvidia"
     PERPLEXITY = "perplexity"
     CHATGPT = "chatgpt"
+    ENDPOINTS = "endpoints"
     OPENROUTER = "openrouter"
     CUSTOM = "custom"
     DIAL = "dial"
