@@ -547,6 +547,7 @@ def configure_providers():
     from providers.nvidia import NvidiaModelProvider
     from providers.perplexity import PerplexityModelProvider
     from providers.qwen import QwenModelProvider
+    from providers.tinker import TinkerModelProvider
     from providers.zai import ZaiModelProvider
 
     native_oai_vendors = [
@@ -558,6 +559,7 @@ def configure_providers():
         ("MISTRAL_API_KEY", "Mistral", ProviderType.MISTRAL, MistralModelProvider),
         ("NVIDIA_API_KEY", "NVIDIA (Nemotron)", ProviderType.NVIDIA, NvidiaModelProvider),
         ("PERPLEXITY_API_KEY", "Perplexity", ProviderType.PERPLEXITY, PerplexityModelProvider),
+        ("TINKER_API_KEY", "Thinking Machines (Tinker)", ProviderType.TINKER, TinkerModelProvider),
     ]
     present_native_vendors = []
     for env_var, label, ptype, provider_cls in native_oai_vendors:

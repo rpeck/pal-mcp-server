@@ -107,6 +107,7 @@ class ListModelsTool(BaseTool):
             ProviderType.XAI: {"name": "X.AI (Grok)", "env_key": "XAI_API_KEY"},
             ProviderType.DIAL: {"name": "AI DIAL", "env_key": "DIAL_API_KEY"},
             ProviderType.CHATGPT: {"name": "ChatGPT (via Codex CLI)", "env_key": "CHATGPT_ENABLED=true"},
+            ProviderType.TINKER: {"name": "Thinking Machines (Tinker serving)", "env_key": "TINKER_API_KEY"},
             ProviderType.ENDPOINTS: {
                 "name": "Endpoint profiles (local, LAN and cloud endpoints)",
                 "env_key": "ENDPOINTS_CONFIG_PATH",

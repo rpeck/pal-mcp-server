@@ -1050,6 +1050,194 @@
       "output_price_per_m": 1.32
     },
     {
+      "model_name": "qwen/qwen4-max",
+      "aliases": [
+        "qwen4-max",
+        "qwen4",
+        "or-qwen4-max"
+      ],
+      "context_window": 1000000,
+      "max_output_tokens": 131072,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Alibaba Qwen4 Max via OpenRouter - hosted flagship (no downloadable weights), text, image and video input, 1M context. AA Intelligence Index v5.0.2 43 (one row, read 2026-12-11); score pinned to the native qwen4-max entry. OpenRouter price $1.425/$4.275 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 18,
+      "aa_index": 43,
+      "aa_index_by_effort": {
+        "default": 43
+      },
+      "input_price_per_m": 1.425,
+      "output_price_per_m": 4.275
+    },
+    {
+      "model_name": "qwen/qwen4-35b-a3b",
+      "aliases": [
+        "qwen4-35b-a3b",
+        "qwen4-35b",
+        "or-qwen4-35b-a3b"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Alibaba Qwen4-35B-A3B via OpenRouter - open-weight Qwen4 MoE (Apache-2.0), text, image and video input, 1M context. AA Intelligence Index v5.0.2 lists only xhigh 25 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 23 (xhigh minus the median xhigh-to-high gap of 2). Score pinned to the native qwen4-35b-a3b entry. The :tee variant (trusted execution) is a separate route that PAL does not list. $0.024/$0.144 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 13,
+      "aa_index": 23,
+      "aa_index_by_effort": {
+        "xhigh": 25
+      },
+      "input_price_per_m": 0.024,
+      "output_price_per_m": 0.144
+    },
+    {
+      "model_name": "thinkingmachines/inkling",
+      "aliases": [
+        "inkling",
+        "or-inkling"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 471859,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": false,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Thinking Machines Inkling (2026-07, the first generation) via OpenRouter - 952B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 lists only xhigh 13 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 11 (xhigh minus the median xhigh-to-high gap of 2). $1.25/$5.0625 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 9,
+      "aa_index": 11,
+      "aa_index_by_effort": {
+        "xhigh": 13
+      },
+      "input_price_per_m": 1.25,
+      "output_price_per_m": 5.0625
+    },
+    {
+      "model_name": "thinkingmachines/inkling-small",
+      "aliases": [
+        "inkling-small",
+        "or-inkling-small"
+      ],
+      "context_window": 524288,
+      "max_output_tokens": 262144,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": false,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Thinking Machines Inkling Small (2026-07) via OpenRouter - 266B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling-Small (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 10 at high (read 2026-12-11). The :batch variant is a separate route that PAL does not list. $0.45/$1.20 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 8,
+      "aa_index": 10,
+      "aa_index_by_effort": {
+        "high": 10
+      },
+      "input_price_per_m": 0.45,
+      "output_price_per_m": 1.2
+    },
+    {
+      "model_name": "thinkingmachines/inkling-2-small",
+      "aliases": [
+        "inkling-2-small",
+        "inkling-2",
+        "or-inkling-2-small"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Thinking Machines Inkling 2 Small (2026-11) via OpenRouter - 594B MoE (17B active), text and image input, 1M context, built for agentic coding. Apache-2.0 weights thinkingmachines/Inkling-2-Small (also MXFP8). AA Intelligence Index v5.0.2 31 (one row, read 2026-12-11); score pinned to the Tinker entry. OpenRouter advertises 943,718 output tokens. $0.15/$0.50 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: minimal to max answered; none returned HTTP 400 (reasoning is mandatory on this model), so none is not declared.",
+      "intelligence_score": 16,
+      "aa_index": 31,
+      "aa_index_by_effort": {
+        "default": 31
+      },
+      "input_price_per_m": 0.15,
+      "output_price_per_m": 0.5
+    },
+    {
+      "model_name": "thinkingmachines/inkling-2-mini",
+      "aliases": [
+        "inkling-2-mini",
+        "or-inkling-2-mini"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "effort_levels": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Thinking Machines Inkling 2 Mini (2026-11) via OpenRouter - looped MoE transformer: 26.4B total, 3.4B active weights, about 5.4B effective active parameters per token because its middle 12 of 24 layers run three times (model card). Text and image input, 1M context. Apache-2.0 weights thinkingmachines/Inkling-2-Mini. AA Intelligence Index v5.0.2 20 (one row, read 2026-12-11); score pinned to the Tinker entry. The :tee variant is a separate route that PAL does not list. $0.06/$0.24 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 12,
+      "aa_index": 20,
+      "aa_index_by_effort": {
+        "default": 20
+      },
+      "input_price_per_m": 0.06,
+      "output_price_per_m": 0.24
+    },
+    {
       "model_name": "qwen/qwen3.8-max-0902",
       "aliases": [
         "qwen-max",

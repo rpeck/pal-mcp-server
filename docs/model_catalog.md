@@ -1,11 +1,11 @@
 # Model catalog (measured models and explicit-only presets)
 
-Generated from `conf/*_models.json` by `scripts/generate_model_catalog.py` on 2026-11-21. Do not edit by hand; run the script after a catalog change.
+Generated from `conf/*_models.json` by `scripts/generate_model_catalog.py` on 2026-12-11. Do not edit by hand; run the script after a catalog change.
 
 - **Scope:** every model with a measured Artificial Analysis (AA) Intelligence Index value, plus the explicit-only presets. Older and unmeasured entries are in the conf files only.
 - **Score:** the 1-20 `intelligence_score` that auto mode ranks by. See [model_ranking.md](model_ranking.md) for how it is anchored to the AA Index.
-- **AA Index by effort:** the AA Intelligence Index v5.0.1 leaderboard value at each effort level (`aa_index_by_effort`). `default` means AA lists one row for the model.
-- **Routes:** `native` is the creator's own API (needs that creator's key); `openrouter` is the OpenRouter mirror (needs `OPENROUTER_API_KEY`); `chatgpt` is a ChatGPT plan through the Codex CLI (needs `CHATGPT_ENABLED=true` and `codex login`, see [chatgpt_provider.md](chatgpt_provider.md)).
+- **AA Index by effort:** the AA Intelligence Index v5.0.1 leaderboard value at each effort level (`aa_index_by_effort`); the Qwen4 and Inkling rows (added 2026-12-11) come from v5.0.2. `default` means AA lists one row for the model.
+- **Routes:** `native` is the creator's own API (needs that creator's key); `openrouter` is the OpenRouter mirror (needs `OPENROUTER_API_KEY`); `tinker` is Thinking Machines' Tinker serving (needs `TINKER_API_KEY`); `chatgpt` is a ChatGPT plan through the Codex CLI (needs `CHATGPT_ENABLED=true` and `codex login`, see [chatgpt_provider.md](chatgpt_provider.md)). Local, LAN and cloud endpoint routes are in [model_routes.md](model_routes.md).
 - **Explicit-only:** `auto_selectable: false`. Auto mode never picks the model; call it by name.
 - **Flag-only aliases:** these bare aliases point at the model only when `DYNAMIC_MODEL_SELECTION` is on; otherwise they keep the target that upstream PAL gives them.
 
@@ -70,8 +70,19 @@ Generated from `conf/*_models.json` by `scripts/generate_model_catalog.py` on 20
 
 | Model | Score | AA Index by effort | Routes (model ID) | Aliases | Notes |
 |---|---|---|---|---|---|
+| Qwen4 Max | 18 | default 43 | native: `qwen4-max`<br>openrouter: `qwen/qwen4-max` | `or-qwen4-max`, `qwen4`, `qwen4-max` |  |
 | Qwen3.8 Max 0902 | 17 | default 34 | native: `qwen3.8-max-0902`<br>openrouter: `qwen/qwen3.8-max-0902` | `qwen`, `qwen-max`, `qwen3-max`, `qwen3.8-max`, `qwen3.8-max-0902`, `qwen3.8-max-2026-09-02` |  |
+| Qwen4 35B A3B | 13 | xhigh 25 | native: `qwen4-35b-a3b`<br>openrouter: `qwen/qwen4-35b-a3b`<br>tinker: `Qwen/Qwen4-35B-A3B:peft:262144:serving` | `or-qwen4-35b-a3b`, `qwen4-35b`, `qwen4-35b-a3b`, `tinker-qwen4-35b-a3b` |  |
 | Qwen3.8 27B | 12 | non-reasoning 10, low 16, medium 17, xhigh 20 | openrouter: `qwen/qwen3.8-27b` | `qwen3.8-27b` |  |
+
+## Thinking Machines
+
+| Model | Score | AA Index by effort | Routes (model ID) | Aliases | Notes |
+|---|---|---|---|---|---|
+| Inkling 2 Small | 16 | default 31 | openrouter: `thinkingmachines/inkling-2-small`<br>tinker: `thinkingmachines/Inkling-2-Small:peft:262144:serving` | `inkling-2`, `inkling-2-small`, `or-inkling-2-small`, `tinker-inkling-2-small` |  |
+| Inkling 2 Mini | 12 | default 20 | openrouter: `thinkingmachines/inkling-2-mini`<br>tinker: `thinkingmachines/Inkling-2-Mini:peft:262144:serving` | `inkling-2-mini`, `or-inkling-2-mini`, `tinker-inkling-2-mini` |  |
+| Inkling | 9 | xhigh 13 | openrouter: `thinkingmachines/inkling` | `inkling`, `or-inkling` |  |
+| Inkling Small | 8 | high 10 | openrouter: `thinkingmachines/inkling-small` | `inkling-small`, `or-inkling-small` |  |
 
 ## Z.ai (GLM)
 

@@ -64,7 +64,9 @@ MINIMAX_API_KEY=your_minimax_api_key_here          # MiniMax - api.minimax.io
 MISTRAL_API_KEY=your_mistral_api_key_here          # Mistral - api.mistral.ai
 NVIDIA_API_KEY=your_nvidia_api_key_here            # NVIDIA Nemotron - integrate.api.nvidia.com
 PERPLEXITY_API_KEY=your_perplexity_api_key_here    # Perplexity Sonar - api.perplexity.ai
+TINKER_API_KEY=your_tinker_api_key_here            # Thinking Machines Tinker serving - Inkling 2, Qwen4-35B-A3B
 # Each also honors <PROVIDER>_ALLOWED_MODELS / _DISALLOWED_MODELS / _MODELS_CONFIG_PATH.
+# DASHSCOPE_BASE_URL selects Qwen Cloud or another region; TINKER_BASE_URL overrides the Tinker serving URL.
 ```
 
 **Endpoint profiles (local, LAN and cloud model servers)**
@@ -73,6 +75,7 @@ PERPLEXITY_API_KEY=your_perplexity_api_key_here    # Perplexity Sonar - api.perp
 # oMLX, Splash, vLLM, Azure Foundry, Azure ML, Bedrock, SageMaker. See docs/endpoint_profiles.md.
 ENDPOINTS_CONFIG_PATH=/path/to/your/endpoints.json
 ```
+The Qwen4 and Inkling routes and their test status are in [model_routes.md](model_routes.md).
 
 **Option 2: OpenRouter (Access multiple models through one API)**
 ```env

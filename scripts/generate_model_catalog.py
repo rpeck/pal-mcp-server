@@ -51,7 +51,10 @@ OR_LAB = {
     "reflection": "Reflection",
     "inception": "Inception",
     "tencent": "Tencent",
+    "thinkingmachines": "Thinking Machines",
 }
+# Tinker serving hosts several labs' models: lab by the model ID's prefix.
+TINKER_LAB = {"thinkingmachines": "Thinking Machines", "qwen": "Alibaba (Qwen)"}
 LAB_ORDER = [
     "Anthropic",
     "OpenAI",
@@ -60,6 +63,7 @@ LAB_ORDER = [
     "Meta",
     "DeepSeek",
     "Alibaba (Qwen)",
+    "Thinking Machines",
     "Z.ai (GLM)",
     "Moonshot (Kimi)",
     "MiniMax",
@@ -84,7 +88,8 @@ MERGE_KEYS = {
 
 def key_of(name: str) -> str:
     """Merge key for a model across routes: the last path part, normalized."""
-    tail = MERGE_KEYS.get(name, name).split("/")[-1].lower()
+    # A Tinker serving ID ends in ":peft:<context>:serving"; the part before the first colon names the model.
+    tail = MERGE_KEYS.get(name, name).split("/")[-1].split(":")[0].lower()
     return tail.replace("claude-", "").replace(".", "-").replace("-it", "")
 
 
@@ -136,6 +141,9 @@ for path in sorted(CONF.glob("*_models.json")):
         if conf == "openrouter":
             lab = OR_LAB.get(m["model_name"].split("/")[0])
             route = "openrouter"
+        elif conf == "tinker":
+            lab = TINKER_LAB.get(m["model_name"].split("/")[0].lower())
+            route = "tinker"
         else:
             lab = NATIVE_LAB.get(conf)
             route = "native"
@@ -149,7 +157,7 @@ for path in sorted(CONF.glob("*_models.json")):
         row["provisional"] = row.get("provisional", False) or "PROVISIONAL" in m.get("description", "")
         row["aliases"] = sorted(set(row.get("aliases", [])) | set(m.get("aliases", [])))
         row["dynamic"] = sorted(set(row.get("dynamic", [])) | set(m.get("dynamic_aliases", [])))
-        if m.get("friendly_name"):
+        if m.get("friendly_name") and route != "tinker":
             row["friendly"] = m["friendly_name"]
 
 # ChatGPT-plan route (Codex CLI): attach it to the OpenAI rows it serves. It adds no rows of its own.
@@ -168,11 +176,13 @@ lines = [
     "explicit-only presets. Older and unmeasured entries are in the conf files only.",
     "- **Score:** the 1-20 `intelligence_score` that auto mode ranks by. See [model_ranking.md](model_ranking.md) "
     "for how it is anchored to the AA Index.",
-    "- **AA Index by effort:** the AA Intelligence Index v5.0.1 leaderboard value at each effort level (`aa_index_by_effort`). "
-    "`default` means AA lists one row for the model.",
+    "- **AA Index by effort:** the AA Intelligence Index v5.0.1 leaderboard value at each effort level (`aa_index_by_effort`); "
+    "the Qwen4 and Inkling rows (added 2026-12-11) come from v5.0.2. `default` means AA lists one row for the model.",
     "- **Routes:** `native` is the creator's own API (needs that creator's key); `openrouter` is the "
-    "OpenRouter mirror (needs `OPENROUTER_API_KEY`); `chatgpt` is a ChatGPT plan through the Codex CLI (needs "
-    "`CHATGPT_ENABLED=true` and `codex login`, see [chatgpt_provider.md](chatgpt_provider.md)).",
+    "OpenRouter mirror (needs `OPENROUTER_API_KEY`); `tinker` is Thinking Machines' Tinker serving (needs "
+    "`TINKER_API_KEY`); `chatgpt` is a ChatGPT plan through the Codex CLI (needs "
+    "`CHATGPT_ENABLED=true` and `codex login`, see [chatgpt_provider.md](chatgpt_provider.md)). Local, LAN and "
+    "cloud endpoint routes are in [model_routes.md](model_routes.md).",
     "- **Explicit-only:** `auto_selectable: false`. Auto mode never picks the model; call it by name.",
     "- **Flag-only aliases:** these bare aliases point at the model only when `DYNAMIC_MODEL_SELECTION` is on; "
     "otherwise they keep the target that upstream PAL gives them.",
@@ -192,7 +202,7 @@ for lab in LAB_ORDER:
         names = r["names"]
         title = r.get("friendly") or pretty(names.get("native") or names.get("openrouter"))
         routes = "<br>".join(
-            f"{route}: `{names[route]}`" for route in ("native", "openrouter", "chatgpt") if route in names
+            f"{route}: `{names[route]}`" for route in ("native", "openrouter", "tinker", "chatgpt") if route in names
         )
         aliases = ", ".join(f"`{a}`" for a in r["aliases"][:6])
         flag_only = [a for a in r["dynamic"] if a not in r["aliases"]]
