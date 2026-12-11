@@ -155,22 +155,24 @@ endpoint profiles, with a 64K context.
 | LM Studio 0.4.31, llama.cpp runtime 2.86.1 | Inkling 2 Mini, same GGUF | ``inkling-2-mini-gguf`` | pass | ``none`` to ``xhigh`` accepted; no visible effect | pass | pass | port pass; drop pass (1.2 s); no key auth | tested |
 | Splash 1.8.0 | Qwen4-35B-A3B, same GGUF + ``incoai/Qwen4-35B-A3B-DFlash2`` draft | ``local/qwen4-35b-a3b`` | pass | ``none`` to ``max`` and ``off`` accepted; ``none`` and ``off`` turn thinking off | pass | pass | port pass; drop pass (0.2 s, no finish reason); key pass (401) | tested |
 | Splash 1.8.0 | Inkling 2 Mini, same GGUF + ``incoai/Inkling-2-Mini-DFlash2`` draft | ``local/inkling-2-mini`` | pass | ``none`` to ``max`` accepted | pass | pass | port pass; drop pass (0.2 s); key pass (401) | tested |
-| MLX: mlx-lm 0.32.3.dev30 (ml-explore/mlx-lm PR #2086 at de9a97b) | Inkling 2 Mini, ``mlx-community/Inkling-2-Mini-4bit`` | the ``--model`` path | pass, with ``reasoning_parser: inkling-channels`` | no effect; none declared | pass | failed: raw ``<\|content_invoke_tool_json\|>`` tokens, no ``tool_calls`` | port pass; drop pass (0.3 s); no key auth | tested (tools: failed) |
-| MLX: mlx-lm 0.32.2 (release) | Qwen4, Inkling 2 Mini | | | | | | | blocked: no ``qwen4_exp`` or ``inkling2`` model in the release |
+| MLX: mlx-lm 0.32.3.dev30 (ml-explore/mlx-lm PR #2086 at de9a97b), mlx 0.32.5 | Inkling 2 Mini, ``mlx-community/Inkling-2-Mini-4bit`` | the ``--model`` path | pass, with ``reasoning_parser: inkling-channels`` | no effect; none declared | pass | failed: raw ``<\|content_invoke_tool_json\|>`` tokens, no ``tool_calls`` | port pass; drop pass (0.3 s); no key auth | tested (tools: failed) |
+| MLX: mlx-lm (ml-explore/mlx-lm PR #2141 at 9e1accb), mlx 0.32.5 | Qwen4-35B-A3B, ``mlx-community/Qwen4-35B-A3B-4bit`` (text and image; no MTP head) | the ``--model`` path | pass | ``none``, ``low``, ``high``, ``xhigh`` through ``chat_template_kwargs.reasoning_effort``; ``none`` sends ``enable_thinking: false`` (top-level ``reasoning_effort`` has no effect; ``reasoning_effort: "off"`` conflicts with the default ``enable_thinking``) | pass | pass | port pass; drop pass (0.2 s); no key auth | tested |
+| MLX: mlx-lm 0.32.2 (release) | Qwen4, Inkling 2 Mini | | | | | | | blocked: no ``qwen4_moe`` or ``inkling2`` model in the release |
 | MLX: mlx-vlm 0.8.4 | Inkling 2 Mini, ``mlx-community/Inkling-2-Mini-4bit`` | | | | | | | blocked: "Received 1559 parameters not in model" (the conversion targets mlx-lm PR #2086) |
+| MLX: mlx-vlm 0.8.4 | Qwen4-35B-A3B, ``mlx-community/Qwen4-35B-A3B-4bit`` | | | | | | | blocked: "[transpose] Received 5 axes for array with 2 dimensions" (the conversion targets mlx-lm PR #2141) |
 | oMLX 0.3.9.dev2 (app bundle CLI) | Inkling 2 Mini, ``mlx-community/Inkling-2-Mini-4bit`` | ``Inkling-2-Mini-4bit`` | failed: HTTP 500 "Model type inkling2_loop not supported" | | | | | blocked |
-| MLX engines, oMLX | Qwen4-35B-A3B, ``mlx-community/Qwen4-35B-A3B-4bit`` | | | | | | | untested: not enough free disk for the 32 GB download |
-| Ollama 0.40.21 | Qwen4-35B-A3B, tag ``qwen4:35b-a3b`` (36-37 GB) | | | | | | | untested: not enough free disk |
-| Ollama 0.40.21 | Inkling 2 Mini, tag ``inkling-2-mini:26b-a5b`` (19-20 GB) | | | | | | | untested: not enough free disk |
+| oMLX 0.3.9.dev2 (app bundle CLI) | Qwen4-35B-A3B, ``mlx-community/Qwen4-35B-A3B-4bit`` | ``Qwen4-35B-A3B-4bit`` | failed: HTTP 500 "Model type qwen4_moe not supported" | | | | | blocked |
+| Ollama 0.40.21 (MLX runner, 262,144 context) | Qwen4-35B-A3B, library tag ``qwen4:35b-a3b`` (8669a5d169d3, NVFP4, 35 GB; needs Ollama 0.40.21) | ``qwen4:35b-a3b`` | pass | ``none`` to ``max`` accepted; ``none`` turns thinking off | pass | pass | port pass; drop pass (0.3 s); no key auth | tested |
+| Ollama 0.40.21 (MLX runner, 262,144 context) | Inkling 2 Mini, library tag ``inkling-2-mini:26b-a5b`` (4645c417ab0f, NVFP4, 20 GB; needs 0.40.17) | ``inkling-2-mini:26b-a5b`` | pass | ``none`` to ``max`` accepted; ``none`` hides the reasoning, but the model still reasons | pass | pass | port pass; drop pass (7.8 s, during the model load); no key auth | tested |
 | every engine | both models | | | | | | | LAN topology: pending; needs a second machine on the LAN |
 
 - **Do not record a pass from a model listing.** A server can list a model that it cannot run, as oMLX did.
 - **Inkling 2 Mini's loop needs runtime support.** llama.cpp b13171, LM Studio's runtime 2.86.1, Splash 1.8.0 and
-  the mlx-lm PR build gave correct answers. mlx-vlm 0.8.4 and oMLX 0.3.9.dev2 did not load it.
+  the mlx-lm PR #2086 build gave correct answers. mlx-vlm 0.8.4 and oMLX 0.3.9.dev2 did not load it.
 - **Follow-ups:**
   - LAN tests for each engine;
-  - Ollama and the Qwen4 MLX rows when disk space is free;
-  - an mlx-lm release with PR #2086, and an oMLX release on top of it;
+  - a released mlx-lm with these models, then the MLX rows again;
+  - an mlx-lm release with PRs #2086 (Inkling 2 Mini) and #2141 (Qwen4 images), and an oMLX release on top of it;
   - DashScope, Tinker and cloud endpoints when keys or deployments exist.
 
 ## Reproduce a row

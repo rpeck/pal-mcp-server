@@ -141,9 +141,13 @@ Engine notes from the 2026-12-11 tests:
   ``hf download incoai/Qwen4-35B-A3B-DFlash2``); Splash does not contact the Hub for a local model.
 - **oMLX:** the CLI saves its start options (port, model folder, API key) into ``~/.omlx/settings.json``, the same
   file that the oMLX app uses. Note your app settings before you run ``omlx serve`` by hand.
-- **MLX:** Inkling 2 Mini needs ``mlx_lm`` from ml-explore/mlx-lm pull request #2086 (not in release 0.32.2). That
-  server returns Inkling's raw channel tokens, so set ``"reasoning_parser": "inkling-channels"``. It does not parse
-  tool calls.
+- **MLX:** neither model runs on release mlx-lm 0.32.2 or mlx-vlm 0.8.4. The mlx-community conversions name the
+  pull request that they need:
+  - Qwen4-35B-A3B: ml-explore/mlx-lm PR #2141. Its server ignores the top-level ``reasoning_effort``. Use
+    ``"effort_param": "chat_template_kwargs.reasoning_effort"`` and
+    ``"thinking_off_params": {"chat_template_kwargs": {"enable_thinking": false}}``.
+  - Inkling 2 Mini: PR #2086. That server returns Inkling's raw channel tokens, so set
+    ``"reasoning_parser": "inkling-channels"``. It does not parse tool calls.
 
 ## Azure
 
