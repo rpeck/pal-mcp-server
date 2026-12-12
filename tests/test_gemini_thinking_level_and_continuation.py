@@ -142,6 +142,37 @@ class TestConfiguredLevels:
             assert capabilities[name].effort_levels == ["low", "medium", "high"], name
 
 
+class TestThinkingBudgetLimit:
+    """The Gemini API accepts a thinking_budget of at most 65535 (issue #47)."""
+
+    @pytest.mark.parametrize("model_name", ["gemini-4-neon", "gemini-4-hydrogen"])
+    def test_max_on_an_sdk_without_thinking_levels_stays_in_the_limit(self, provider, monkeypatch, model_name):
+        # An old google-genai has no ThinkingConfig.thinking_level, so these models get a budget.
+        monkeypatch.setattr(gemini_module, "_SDK_HAS_THINKING_LEVEL", False)
+        provider.client.models.generate_content.return_value = make_response("answer")
+
+        provider.generate_content("hi", model_name, thinking_mode="max")
+
+        thinking_config = sent_configs(provider)[0].thinking_config
+        assert thinking_config.thinking_budget == GeminiModelProvider.MAX_THINKING_BUDGET == 65535
+        assert thinking_config.thinking_level is None
+
+    def test_budget_above_the_limit_is_clamped(self, provider, monkeypatch):
+        capabilities = provider.get_all_model_capabilities()
+        oversized = dict(capabilities)
+        oversized[BUDGET_MODEL] = dataclasses.replace(capabilities[BUDGET_MODEL], max_thinking_tokens=100000)
+        monkeypatch.setattr(provider, "get_all_model_capabilities", lambda: oversized)
+        provider.client.models.generate_content.return_value = make_response("answer")
+
+        provider.generate_content("hi", BUDGET_MODEL, thinking_mode="max")
+
+        assert sent_configs(provider)[0].thinking_config.thinking_budget == GeminiModelProvider.MAX_THINKING_BUDGET
+
+    def test_conf_max_thinking_tokens_are_in_the_limit(self):
+        for name, caps in GeminiModelProvider.get_all_model_capabilities(GeminiModelProvider("test-key")).items():
+            assert caps.max_thinking_tokens <= GeminiModelProvider.MAX_THINKING_BUDGET, name
+
+
 class TestMaxTokens:
     def test_empty_answer_at_max_tokens_is_its_own_error(self, provider):
         provider.client.models.generate_content.return_value = make_response(

@@ -58,6 +58,9 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
         "max": 1.0,  # 100% of max - full thinking budget
     }
 
+    # The largest thinking_budget that the Gemini API accepts. A larger value gets HTTP 400 (issue #47).
+    MAX_THINKING_BUDGET = 65535
+
     # Gemini thinking levels for the effort names in providers/shared/effort.py. A model that declares
     # effort_levels gets ThinkingConfig(thinking_level=...) instead of a thinking_budget: Gemini 4 did not
     # keep to a thinking_budget on a long review (issue #58). "max" clamps to the highest declared level.
@@ -232,7 +235,10 @@ class GeminiModelProvider(RegistryBackedProviderMixin, ModelProvider):
             model_config = capability_map.get(resolved_model_name)
             if model_config and model_config.max_thinking_tokens > 0:
                 max_thinking_tokens = model_config.max_thinking_tokens
-                actual_thinking_budget = int(max_thinking_tokens * self.THINKING_BUDGETS[effective_thinking_mode])
+                actual_thinking_budget = min(
+                    int(max_thinking_tokens * self.THINKING_BUDGETS[effective_thinking_mode]),
+                    self.MAX_THINKING_BUDGET,
+                )
                 generation_config.thinking_config = types.ThinkingConfig(thinking_budget=actual_thinking_budget)
                 thinking_description = f"thinking_budget={actual_thinking_budget}"
 
