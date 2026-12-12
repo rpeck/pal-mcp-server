@@ -240,7 +240,8 @@ agy --output-format json --print-timeout <seconds>s [--model <model>] [--effort 
 ```
 
 - **Prompt:** agy takes the prompt as the value of `-p`, not on stdin. (agy reads stdin only with
-  `--input-format stream-json`.) PAL puts `-p <prompt>` at the end of the command.
+  `--input-format stream-json`.) PAL puts `-p <prompt>` at the end of the command, and drops a `-p`,
+  `--print` or `--prompt` from `additional_args` or `role_args`.
   - The response metadata `command` shows `<prompt: N characters>`, not the prompt.
   - A prompt larger than 131071 bytes fails before agy runs, because Linux limits one argument to 128 KiB. This can
     happen when PAL sends a long history to a new conversation. Start a new thread, or send less history.

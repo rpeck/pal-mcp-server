@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from clink.models import ResolvedCLIRole
 from clink.parsers.agy import SUCCESS, agy_envelope, agy_error_text
-from clink.parsers.base import ParserError
 
 from .base import AgentOutput, BaseCLIAgent, CLIAgentError, without_option
 
 MODEL_FLAGS = ("--model",)
 EFFORT_FLAGS = ("--effort",)
+# PAL adds `-p <prompt>` at the end of the command (prompt_flag)
+PROMPT_FLAGS = ("-p", "--print", "--prompt")
 # `-r` and `--resume` are aliases of `--conversation` in agy 1.5.30
 CONVERSATION_FLAGS = ("--conversation", "--resume", "-r")
 PRINT_TIMEOUT_FLAG = "--print-timeout"
@@ -40,8 +41,14 @@ class AgyAgent(BaseCLIAgent):
     prompt_flag = "-p"
 
     def _build_command(self, *, role: ResolvedCLIRole, system_prompt: str | None) -> list[str]:
-        """Add `--print-timeout` from the client's timeout, unless the config or the role sets it."""
-        command = super()._build_command(role=role, system_prompt=system_prompt)
+        """
+        Add `--print-timeout` from the client's timeout, unless the config or the role sets it.
+
+        A `-p` in the config or the role is dropped: agy would read the next argument as the prompt.
+        """
+        command = [
+            item for item in super()._build_command(role=role, system_prompt=system_prompt) if item not in PROMPT_FLAGS
+        ]
         if not any(item == PRINT_TIMEOUT_FLAG or item.startswith(f"{PRINT_TIMEOUT_FLAG}=") for item in command):
             command += [PRINT_TIMEOUT_FLAG, f"{print_timeout_seconds(self.client.timeout_seconds)}s"]
         return command
@@ -106,21 +113,16 @@ class AgyAgent(BaseCLIAgent):
         """
         envelope = agy_envelope(stdout)
         if envelope and envelope.get("status") == SUCCESS:
-            try:
-                parsed = self._parser.parse(stdout, stderr)
-            except ParserError:
-                parsed = None
-            if parsed is not None:
-                return AgentOutput(
-                    parsed=parsed,
-                    sanitized_command=sanitized_command,
-                    returncode=returncode,
-                    stdout=stdout,
-                    stderr=stderr,
-                    duration_seconds=duration_seconds,
-                    parser_name=self._parser.name,
-                    output_file_content=output_file_content,
-                )
+            return AgentOutput(
+                parsed=self._parser.parse(stdout, stderr),
+                sanitized_command=sanitized_command,
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr,
+                duration_seconds=duration_seconds,
+                parser_name=self._parser.name,
+                output_file_content=output_file_content,
+            )
 
         meaning = EXIT_STATUS_MEANINGS.get(returncode, "an error")
         detail = agy_error_text(envelope) or stderr.strip() or stdout.strip() or "no output"

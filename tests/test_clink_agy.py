@@ -200,6 +200,20 @@ def test_agy_stops_before_pal_kills_it(timeout, expected):
 
 
 @pytest.mark.asyncio
+async def test_a_prompt_flag_in_the_config_is_dropped(fake_cli, monkeypatch):
+    """The issue proposed `-p` in the default arguments: agy would then read `--output-format` as the prompt."""
+    tool = CLinkTool()
+    with_client(tool, monkeypatch, config_args=["-p", "--print"])
+
+    await tool.execute({"prompt": FIRST_PROMPT, "cli_name": "agy"})
+
+    run = fake_cli.last_run()
+    assert run["argv"].count("-p") == 1
+    assert "--print" not in run["argv"]
+    assert FIRST_PROMPT in prompt_of(run)
+
+
+@pytest.mark.asyncio
 async def test_a_configured_print_timeout_is_kept(fake_cli, monkeypatch):
     tool = CLinkTool()
     with_client(tool, monkeypatch, config_args=["--print-timeout", "15m"])
@@ -282,10 +296,8 @@ async def test_an_error_names_the_exit_status_and_the_envelope_error(fake_cli, m
     assert payload["metadata"]["return_code"] == int(exit_status)
 
 
-@pytest.mark.asyncio
-async def test_a_success_envelope_with_a_non_zero_exit_status_is_an_answer(fake_cli, monkeypatch):
-    client = ClinkRegistry().get_client("agy")
-    agent = create_agent(client)
+def test_a_success_envelope_with_a_non_zero_exit_status_is_an_answer():
+    agent = create_agent(ClinkRegistry().get_client("agy"))
     stdout = envelope(status="SUCCESS", response="recovered")
 
     recovered = agent._recover_from_error(
@@ -346,9 +358,8 @@ async def test_a_missing_conversation_falls_back_to_a_new_one_with_history(fake_
     assert get_thread(thread_id).turns[-1].model_metadata["clink"]["session_fallback"] is True
 
 
-@pytest.mark.asyncio
-async def test_a_resume_with_no_output_falls_back_to_a_new_conversation(fake_cli, monkeypatch):
-    """agy may print only an error on stderr: with no envelope, no turn ran."""
+def test_a_turn_started_only_with_a_turn_a_response_or_tokens():
+    """A failed resume with no envelope (only an error on stderr) or an envelope with no turn ran no turn."""
     agent = create_agent(ClinkRegistry().get_client("agy"))
 
     assert agent._session_started("") is False
