@@ -8,29 +8,40 @@ from typing import Any
 from .base import BaseParser, ParsedCLIResponse, ParserError
 
 
+def jsonl_events(stdout: str) -> list[dict[str, Any]]:
+    """The JSON events of `codex exec --json` output; other lines are skipped."""
+    events: list[dict[str, Any]] = []
+    for line in (stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return events
+
+
 class CodexJSONLParser(BaseParser):
     """Parse stdout emitted by `codex exec --json`."""
 
     name = "codex_jsonl"
 
     def parse(self, stdout: str, stderr: str) -> ParsedCLIResponse:
-        lines = [line.strip() for line in (stdout or "").splitlines() if line.strip()]
-        events: list[dict[str, Any]] = []
+        events = jsonl_events(stdout)
         agent_messages: list[str] = []
         errors: list[str] = []
         usage: dict[str, Any] | None = None
+        session_id: str | None = None
 
-        for line in lines:
-            if not line.startswith("{"):
-                continue
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-
-            events.append(event)
+        for event in events:
             event_type = event.get("type")
-            if event_type == "item.completed":
+            if event_type == "thread.started":
+                # The session id, which `codex exec resume <id>` continues (issue #52)
+                thread_id = event.get("thread_id")
+                if isinstance(thread_id, str) and thread_id:
+                    session_id = thread_id
+            elif event_type == "item.completed":
                 item = event.get("item") or {}
                 if item.get("type") == "agent_message":
                     text = item.get("text")
@@ -57,6 +68,8 @@ class CodexJSONLParser(BaseParser):
             metadata["errors"] = errors
         if usage:
             metadata["usage"] = usage
+        if session_id:
+            metadata["session_id"] = session_id
         if stderr and stderr.strip():
             metadata["stderr"] = stderr.strip()
 

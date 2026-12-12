@@ -83,6 +83,119 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 - `files`: Optional file paths for context (references only, CLI opens files itself)
 - `images`: Optional image paths for visual context
 - `continuation_id`: Continue previous clink conversations
+- `working_directory_absolute_path`: Optional folder that the CLI runs in (see below)
+- `cli_model`, `cli_effort`: Optional model and reasoning effort of the CLI itself (see below)
+
+## Per-Call CLI Settings
+
+> On a continuation, an input that the follow-up leaves out comes from the call that **started** the thread, as
+> for `role`, not from the latest call. Example: call 1 sets `cli_model` A, call 2 sets B, call 3 leaves it out:
+> call 3 uses A.
+>
+> A `clink` follow-up on a thread that `chat` started inherits chat's `working_directory_absolute_path`. So the
+> CLI runs in chat's folder, even when the client config sets `working_dir`. Before this change it ran in the
+> config's folder.
+
+### Working folder
+
+- `working_directory_absolute_path` sets the process folder of the CLI, for every client (`codex`, `gemini`,
+  `claude`). Use it to point the CLI at the project to work on: relative paths and "this repo" then mean that
+  folder.
+- The path must be absolute (`~` is expanded) and must be an existing directory. Otherwise PAL rejects the call
+  before the CLI runs.
+- Without it, the CLI runs in the client config's `working_dir`. Without that, it runs in the PAL server's own
+  folder.
+- The response metadata gives the folder in `working_dir`.
+- Codex takes its working root from the process folder, so PAL does not also pass `codex exec -C`.
+
+### Model and reasoning effort
+
+- `cli_model` and `cli_effort` set the CLI's own model and reasoning effort. They are not PAL models: PAL does
+  not route them. (They are not named `model`, because server.py treats `model` as a PAL model.)
+- For `codex`:
+
+  | Input        | Argument                               |
+  |--------------|----------------------------------------|
+  | `cli_model`  | `-m <model>`                           |
+  | `cli_effort` | `-c model_reasoning_effort="<effort>"` |
+
+  A per-call value replaces a `-m` or a `model_reasoning_effort` override from the config or the role.
+- The client config lists the allowed values:
+
+  ```json
+  "allowed_models": ["gpt-6.1-terra", "gpt-5.6-terra"],
+  "allowed_efforts": ["low", "medium", "high", "xhigh", "max"]
+  ```
+
+  - A value that is not in the list is rejected before the CLI runs. The error lists the allowed values.
+  - A client with an empty list (the default) rejects the input.
+  - The shipped `codex.json` lists the models of Codex CLI 0.164.0 and the efforts `low` to `max`. `ultra`
+    (automatic task delegation) is left out; add it in `~/.pal/cli_clients/codex.json` if you want it.
+- `gemini` and `claude` do not take these inputs yet. A call that passes them is rejected, and a config with
+  `allowed_models` or `allowed_efforts` for them fails to load.
+- A follow-up that switches to another CLI also inherits `cli_model` and `cli_effort` of the first call. If that
+  CLI does not take them, pass `""` to clear them.
+
+### Codex sessions on a continuation
+
+Codex keeps its own sessions. A `clink` follow-up continues the Codex session, so Codex keeps its own tool
+results and working state.
+
+- PAL stores the Codex session id (from the `thread.started` event of `codex exec --json`) with each Codex
+  answer in the thread (the assistant turn's `model_metadata["clink"]`).
+- A follow-up with the same `continuation_id` resumes that session when the thread's last answer came from
+  `clink` with the same CLI, the same role and the same working folder:
+
+  ```
+  codex exec --json ... resume <session id> -
+  ```
+
+  - The prompt (on stdin) is only the new input (with the `prompt.txt` text) and its file references. It holds
+    no PAL history, no role prompt and no guidance: the session already has them.
+  - The response metadata has `cli_session_id` and `cli_session_resumed: true`. The history report
+    (`embedded_files`, `omitted_files`, `dropped_turns`) is empty, because Codex got no PAL history.
+- Otherwise the call starts a new Codex session with PAL's history, as before. This happens when the last answer
+  came from another tool or CLI, or the role or the folder changed.
+- If Codex no longer has the session, the resume exits with an error before the session starts. PAL then starts
+  a new session with PAL's history, and the response metadata has `cli_session_fallback: true` and
+  `cli_session_fallback_reason`. An error after Codex started a session (under any id) stays an error: that
+  session may have edited files, so PAL does not run the task again.
+- If Codex answers in another session than the one PAL resumed, `cli_session_resumed` is `false` and PAL logs a
+  warning. The next follow-up resumes the session of that answer.
+- PAL never uses `codex exec resume --last`: with parallel calls, the most recent session can belong to another
+  caller.
+- The thread stores the user's turn and the answer as for any other call.
+
+### Codex sandbox per role
+
+- The shipped `codex.json` runs every role with `--dangerously-bypass-approvals-and-sandbox`, as before.
+- A role can choose another sandbox with `sandbox`:
+
+  ```json
+  "codereviewer": {
+    "prompt_path": "systemprompts/clink/codex_codereviewer.txt",
+    "role_args": [],
+    "sandbox": "read-only"
+  }
+  ```
+
+  | `sandbox`            | Argument                                     |
+  |----------------------|----------------------------------------------|
+  | (not set)            | the config's arguments, unchanged            |
+  | `read-only`          | `-s read-only`                               |
+  | `workspace-write`    | `-s workspace-write`                         |
+  | `danger-full-access` | `-s danger-full-access`                      |
+  | `bypass`             | `--dangerously-bypass-approvals-and-sandbox` |
+
+- A `sandbox` setting replaces the bypass flag (and its alias `--yolo`) and any `-s` or `--sandbox` from
+  `additional_args` or `role_args`. So PAL never passes the bypass flag and `-s` together. A resumed session gets
+  the same `-s`.
+- Codex checks for a Git repository unless it runs with the bypass flag. To use `-s` in a folder that is not a
+  Git repository, add `--skip-git-repo-check` to the role's `role_args`.
+- A `read-only` sandbox also stops the commands that Codex runs from writing files, for example test caches.
+- Only `codex` has this setting. A `sandbox` in a `gemini` or `claude` role fails to load, and an unknown value
+  fails with the list of values.
+- The shipped `codereviewer` role does not set `sandbox`: its behavior does not change.
 
 ## Usage Examples
 
@@ -121,7 +234,7 @@ then codereview to verify the implementation"
 
 1. **Your request** - You ask your current CLI to use `clink` with a specific CLI and role
 2. **Background execution** - PAL spawns the configured CLI (e.g., `gemini --output-format json`)
-3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt
+3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt (a Codex follow-up resumes the Codex session instead, see [Codex sessions](#codex-sessions-on-a-continuation))
 4. **CLI processing** - Gemini (or other CLI) uses its own tools: web search, file access, thinking modes
 5. **Seamless return** - Results flow back into your conversation with full context preserved
 6. **Continuation support** - Future tools and models can reference Gemini's findings via [continuation support](../context-revival.md) within PAL.

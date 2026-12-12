@@ -46,8 +46,19 @@ class CLIAgentError(RuntimeError):
         self.stderr = stderr
 
 
+class CLISessionNotFoundError(CLIAgentError):
+    """The CLI could not resume the session: it exited non-zero before the session started (issue #52)."""
+
+
 class BaseCLIAgent:
     """Execute a configured CLI command and parse its output."""
+
+    # The per-call settings that this CLI takes (issue #52). The registry rejects a config that allows the others.
+    supports_model = False
+    supports_effort = False
+    supports_resume = False
+    # The values that a role's `sandbox` may take. Empty: the CLI has no role sandbox setting.
+    sandbox_modes: tuple[str, ...] = ()
 
     def __init__(self, client: ResolvedCLIClient):
         self.client = client
@@ -62,12 +73,17 @@ class BaseCLIAgent:
         system_prompt: str | None = None,
         files: Sequence[str],
         images: Sequence[str],
+        working_dir: str | Path | None = None,
+        model: str | None = None,
+        effort: str | None = None,
+        session_id: str | None = None,
     ) -> AgentOutput:
         # Files and images are already embedded into the prompt by the tool; they are
         # accepted here only to keep parity with SimpleTool callers.
         _ = (files, images)
         # The runner simply executes the configured CLI command for the selected role.
         command = self._build_command(role=role, system_prompt=system_prompt)
+        command = self._apply_call_settings(command, role=role, model=model, effort=effort, session_id=session_id)
         env = self._build_environment()
 
         # Resolve executable path for cross-platform compatibility (especially Windows)
@@ -82,7 +98,9 @@ class BaseCLIAgent:
 
         sanitized_command = list(command)
 
-        cwd = str(self.client.working_dir) if self.client.working_dir else None
+        # The caller's folder wins over the client config's working_dir (issue #52)
+        working_dir = working_dir or self.client.working_dir
+        cwd = str(working_dir) if working_dir else None
         limit = DEFAULT_STREAM_LIMIT
 
         stdout_text = ""
@@ -160,6 +178,17 @@ class BaseCLIAgent:
             if output_file_content and not stdout_text.strip():
                 stdout_text = output_file_content
 
+        if return_code != 0 and session_id and not self._session_started(stdout_text):
+            # Checked before the recovery hook, which could turn an error event into an answer. A session that
+            # started (under any id) may have edited files, so its failure stays an error: no second run.
+            raise CLISessionNotFoundError(
+                f"CLI '{self.client.name}' could not resume session {session_id} (exit status {return_code}): "
+                f"{stderr_text.strip() or stdout_text.strip() or 'no output'}",
+                returncode=return_code,
+                stdout=stdout_text,
+                stderr=stderr_text,
+            )
+
         if return_code != 0:
             recovered = self._recover_from_error(
                 returncode=return_code,
@@ -208,6 +237,25 @@ class BaseCLIAgent:
         base.extend(role.role_args)
 
         return base
+
+    def _apply_call_settings(
+        self,
+        command: list[str],
+        *,
+        role: ResolvedCLIRole,
+        model: str | None,
+        effort: str | None,
+        session_id: str | None,
+    ) -> list[str]:
+        """
+        Add the per-call settings to the command. This CLI takes none: the registry rejects an allow-list or a role
+        sandbox for it, and the tool resumes a session only for a CLI with supports_resume.
+        """
+        return command
+
+    def _session_started(self, stdout: str) -> bool:
+        """Whether the output shows that the CLI started a session. Only a CLI that supports resume gets here."""
+        raise NotImplementedError
 
     def _build_environment(self) -> dict[str, str]:
         env = os.environ.copy()

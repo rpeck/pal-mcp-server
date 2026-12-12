@@ -805,6 +805,9 @@ class SimpleTool(BaseTool):
             model_response = model_info.get("model_response")
             if model_response:
                 model_metadata = {"usage": model_response.usage, "metadata": model_response.metadata}
+            # The tool's own facts about this answer, for example the CLI session that clink resumes (issue #52)
+            if model_info.get("turn_metadata"):
+                model_metadata = {**(model_metadata or {}), **model_info["turn_metadata"]}
 
         add_turn(
             continuation_id,

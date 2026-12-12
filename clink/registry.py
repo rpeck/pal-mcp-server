@@ -8,6 +8,7 @@ import shlex
 from collections.abc import Iterable
 from pathlib import Path
 
+from clink.agents import agent_class_for
 from clink.constants import (
     CONFIG_DIR,
     DEFAULT_TIMEOUT_SECONDS,
@@ -157,6 +158,29 @@ class ClinkRegistry:
 
         output_to_file = raw.output_to_file
 
+        # A setting that the CLI's agent cannot pass would be dropped silently: reject it at load (issue #52)
+        agent_cls = agent_class_for(runner_name or normalized_name)
+        for key, supported in (
+            ("allowed_models", agent_cls.supports_model),
+            ("allowed_efforts", agent_cls.supports_effort),
+        ):
+            if getattr(raw, key) and not supported:
+                raise RegistryLoadError(
+                    f"CLI '{normalized_name}' does not support {key}: clink cannot pass it to the CLI"
+                )
+        for role in roles.values():
+            if not role.sandbox or role.sandbox in agent_cls.sandbox_modes:
+                continue
+            if not agent_cls.sandbox_modes:
+                raise RegistryLoadError(
+                    f"CLI '{normalized_name}' does not support a role sandbox (role '{role.name}'): remove 'sandbox', "
+                    "or set the CLI's own flags in additional_args or role_args"
+                )
+            raise RegistryLoadError(
+                f"Role '{role.name}' of CLI '{normalized_name}' has an unknown sandbox '{role.sandbox}'. "
+                f"Use one of: {', '.join(agent_cls.sandbox_modes)}"
+            )
+
         return ResolvedCLIClient(
             name=normalized_name,
             executable=executable,
@@ -169,6 +193,8 @@ class ClinkRegistry:
             roles=roles,
             output_to_file=output_to_file,
             working_dir=working_dir,
+            allowed_models=list(raw.allowed_models),
+            allowed_efforts=list(raw.allowed_efforts),
         )
 
     def _resolve_executable(
@@ -218,6 +244,7 @@ class ClinkRegistry:
                 prompt_path=prompt_path,
                 role_args=list(role_config.role_args),
                 description=role_config.description,
+                sandbox=role_config.sandbox,
             )
         return resolved
 

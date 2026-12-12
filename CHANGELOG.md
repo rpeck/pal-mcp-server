@@ -38,6 +38,36 @@
 - `chat` saves generated code to `pal_generated.<id>.code`, one file per call, so that parallel calls in the same
   directory do not overwrite each other's file. Before, every call wrote `pal_generated.code`.
 - `clink` declares `readOnlyHint: false`: its CLIs can edit files in the working directory.
+- `clink` takes per-call settings for the CLI (#52). See [Per-Call CLI Settings](docs/tools/clink.md#per-call-cli-settings).
+  A follow-up that leaves one out takes it from the call that started the thread (not the latest call), as it
+  takes `role`. So a `clink` follow-up on a thread that `chat` started runs the CLI in chat's
+  `working_directory_absolute_path`, even when the client config sets `working_dir`.
+  - `working_directory_absolute_path` (optional) sets the folder that the CLI runs in, for every client
+    (`codex`, `gemini`, `claude`). Without it, the client config's `working_dir` is the fallback, and without
+    that the CLI runs in the PAL server's folder, as before. A path that is not absolute or not a directory is
+    rejected before the CLI runs. The response metadata gives the folder in `working_dir`.
+  - `cli_model` and `cli_effort` (optional) set the CLI's own model and reasoning effort. For `codex` they become
+    `-m <model>` and `-c model_reasoning_effort="<effort>"`, and replace a `-m` or effort from the config.
+    - The client config lists the allowed values in the new fields `allowed_models` and `allowed_efforts`. A
+      value that is not listed is rejected. `codex.json` lists the Codex 0.164.0 models and the efforts `low` to
+      `max`.
+    - `gemini` and `claude` do not take them yet: a call that passes them is rejected, not run without them.
+    - The inputs are not named `model`: server.py routes `model` as a PAL model, and on a continuation copies the
+      previous turn's model into it.
+  - A `codex` follow-up resumes the Codex session: `codex exec ... resume <id> -`, with only the new input on
+    stdin, so Codex keeps its own tool results and working state. Before, each follow-up started a new session
+    from PAL's text history.
+    - PAL stores the session id (from the `thread.started` event) in the assistant turn's `model_metadata`.
+    - It resumes when the thread's last answer came from `clink` with the same CLI, role and working folder;
+      otherwise it starts a new session with PAL's history, as before.
+    - If Codex no longer has the session, PAL starts a new session with PAL's history and sets
+      `cli_session_fallback` and `cli_session_fallback_reason` in the response metadata. A failure after Codex
+      started a session stays an error, so the task never runs twice. It never uses `resume --last`.
+    - The response metadata gives `cli_session_id` and `cli_session_resumed`.
+  - A `codex` role can set `sandbox` in the client config: `read-only`, `workspace-write` and
+    `danger-full-access` pass `-s <mode>`; `bypass` passes `--dangerously-bypass-approvals-and-sandbox`. The
+    setting replaces the bypass flag, `--yolo` and any `-s` of the config, so the two never go together. Without
+    the setting nothing changes: the shipped roles, `codereviewer` too, keep the bypass flag.
 
 - Separate venvs for the server and for development. The MCP server runs on `.pal_venv`, which holds only
   `requirements.txt`. `./code_quality_checks.sh` and `./run_integration_tests.sh` use a dev venv, `.dev_venv`,

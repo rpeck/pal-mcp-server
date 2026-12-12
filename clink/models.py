@@ -27,6 +27,9 @@ class CLIRoleConfig(BaseModel):
     )
     role_args: list[str] = Field(default_factory=list)
     description: str | None = Field(default=None)
+    # The CLI's sandbox for this role (Codex: read-only, workspace-write, danger-full-access or bypass). None keeps
+    # the config's arguments as they are (issue #52).
+    sandbox: str | None = Field(default=None)
 
     @field_validator("role_args", mode="before")
     @classmethod
@@ -51,6 +54,9 @@ class CLIClientConfig(BaseModel):
     timeout_seconds: PositiveInt | None = Field(default=None)
     roles: dict[str, CLIRoleConfig] = Field(default_factory=dict)
     output_to_file: OutputCaptureConfig | None = None
+    # The values that a call may pass in cli_model and cli_effort (issue #52). Empty: the call cannot set them.
+    allowed_models: list[str] = Field(default_factory=list)
+    allowed_efforts: list[str] = Field(default_factory=list)
 
     @field_validator("additional_args", mode="before")
     @classmethod
@@ -71,6 +77,7 @@ class ResolvedCLIRole(BaseModel):
     prompt_path: Path
     role_args: list[str] = Field(default_factory=list)
     description: str | None = None
+    sandbox: str | None = None
 
 
 class ResolvedCLIClient(BaseModel):
@@ -87,6 +94,8 @@ class ResolvedCLIClient(BaseModel):
     runner: str | None = None
     roles: dict[str, ResolvedCLIRole]
     output_to_file: OutputCaptureConfig | None = None
+    allowed_models: list[str] = Field(default_factory=list)
+    allowed_efforts: list[str] = Field(default_factory=list)
 
     def list_roles(self) -> list[str]:
         return list(self.roles.keys())
