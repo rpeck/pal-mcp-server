@@ -5,11 +5,13 @@ Tests for the main server functionality
 import json
 import logging
 import os
+from datetime import datetime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 import pytest
 
+import server
 from server import handle_call_tool
 from tools.shared.exceptions import ToolExecutionError
 
@@ -40,6 +42,38 @@ class TestServerTools:
         content = json.loads(raised.value.payload)["content"]
         assert "Unknown tool 'unknown_tool'. Nothing ran. Call one of these tools:" in content
         assert "chat" in content
+
+    @pytest.mark.asyncio
+    async def test_unknown_continuation_id_gives_continuation_not_found(self, tmp_path, monkeypatch):
+        """An unknown thread fails with a status and metadata that an agent can act on (issue #57)."""
+        monkeypatch.setattr("utils.conversation_memory.CONVERSATION_TIMEOUT_HOURS", 7)
+        thread_id = "00000000-0000-4000-8000-000000000000"
+
+        with pytest.raises(ToolExecutionError) as raised:
+            await handle_call_tool(
+                "chat",
+                {
+                    "prompt": "Continue",
+                    "continuation_id": thread_id,
+                    "working_directory_absolute_path": str(tmp_path),
+                    "model": "gemini-2.5-flash",
+                },
+            )
+
+        payload = json.loads(raised.value.payload)
+        assert payload["status"] == "continuation_not_found"
+        assert f"Conversation thread '{thread_id}' was not found or has expired" in payload["content"]
+        assert "more than 7 hour(s)" in payload["content"]
+        assert "3 hour" not in payload["content"]
+        assert "without the continuation_id parameter" in payload["content"]
+        metadata = payload["metadata"]
+        assert metadata["continuation_id"] == thread_id
+        assert metadata["conversation_timeout_hours"] == 7
+        assert metadata["recovery"] == "resend_without_continuation_id"
+        assert metadata["server_started_at"] == server.SERVER_STARTED_AT
+        started_at = datetime.fromisoformat(metadata["server_started_at"])
+        assert started_at.utcoffset() == timedelta(0)
+        assert started_at <= datetime.now(timezone.utc)
 
     @pytest.mark.asyncio
     async def test_handle_chat(self, tmp_path):

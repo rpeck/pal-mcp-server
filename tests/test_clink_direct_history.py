@@ -197,13 +197,19 @@ class TestDirectContinuationHistory:
 
     @pytest.mark.asyncio
     async def test_unknown_thread_gives_the_server_error(self, monkeypatch):
-        """As on the server path: a thread that is not found is an error, and the CLI does not run."""
+        """As on the server path: a thread that is not found gives the same error payload, and the CLI does not run."""
         calls = fake_cli(monkeypatch)
+        arguments = clink_arguments("00000000-0000-4000-8000-000000000000")
 
-        with pytest.raises(ToolExecutionError) as raised:
-            await CLinkTool().execute(clink_arguments("00000000-0000-4000-8000-000000000000"))
+        with pytest.raises(ToolExecutionError) as direct:
+            await CLinkTool().execute(dict(arguments))
+        with pytest.raises(ToolExecutionError) as through_server:
+            await handle_call_tool("clink", dict(arguments))
 
-        assert "was not found or has expired" in json.loads(raised.value.payload)["content"]
+        payload = json.loads(direct.value.payload)
+        assert payload["status"] == "continuation_not_found"
+        assert payload["metadata"]["recovery"] == "resend_without_continuation_id"
+        assert payload == json.loads(through_server.value.payload)
         assert calls == []
 
     @pytest.mark.asyncio

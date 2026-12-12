@@ -85,6 +85,36 @@ Rules:
 - A directory counts as the files in it, on the first turn and on a continuation. The thread stores those
   files, not the directory, so the history of a later turn embeds them.
 
+### When a Thread Is Not Found
+
+PAL keeps threads only in the memory of its server process. A `continuation_id` stops working in three cases:
+
+- The thread had no new turn for more than `CONVERSATION_TIMEOUT_HOURS` (default 3).
+- The PAL server restarted, for example on `/mcp` in Claude Code, or after a crash.
+- The call reached another PAL process. Each client session runs its own PAL server.
+
+PAL cannot tell these cases apart. The call fails (`isError`) with the status `continuation_not_found`:
+
+```json
+{
+  "status": "continuation_not_found",
+  "content": "Conversation thread '<id>' was not found or has expired. ... Please restart the conversation ...",
+  "content_type": "text",
+  "metadata": {
+    "continuation_id": "<id>",
+    "conversation_timeout_hours": 3,
+    "server_started_at": "2026-12-01T08:49:24.417000+00:00",
+    "recovery": "resend_without_continuation_id"
+  }
+}
+```
+
+- `server_started_at`: when this PAL process started, in ISO 8601 UTC. A client can compare it with the time it
+  got the `continuation_id`, for example in a log. PAL itself does not guess the cause.
+- `recovery`: always `resend_without_continuation_id`. Send the full question again, with the context the model
+  needs, and without `continuation_id`. PAL then starts a new thread.
+- The `clink` tool gives the same payload, also when it is called directly.
+
 **Show Case**:
 
 The following video demonstartes `continuation` via a casual `continue with gemini...` prompt and the slash command `/continue`.

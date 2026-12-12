@@ -70,6 +70,10 @@
   1M context) and `mistral-small-2603` (Mistral Small 4, 256K context; checked against the API's model list). `mistral-large-latest` and `mistral-small-latest`
   stay as aliases. Their scores and AA values now match the OpenRouter entries for the same models: Large 15
   (was an estimate of 10) and Small 5 (was 9).
+- An unknown or expired `continuation_id` fails with the status `continuation_not_found` (#57), so that an agent can
+  recover by rule. `metadata` holds `continuation_id`, `conversation_timeout_hours`, `server_started_at` and
+  `recovery: "resend_without_continuation_id"`. The text now gives the real `CONVERSATION_TIMEOUT_HOURS` and names a
+  server restart and another PAL process. `clink` gives the same payload, also when it is called directly.
 
 ### Bug Fixes
 
