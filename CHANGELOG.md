@@ -104,6 +104,19 @@
   recover by rule. `metadata` holds `continuation_id`, `conversation_timeout_hours`, `server_started_at` and
   `recovery: "resend_without_continuation_id"`. The text now gives the real `CONVERSATION_TIMEOUT_HOURS` and names a
   server restart and another PAL process. `clink` gives the same payload, also when it is called directly.
+- Optional, off by default: keep conversation threads on disk, so that a `continuation_id` survives a PAL server
+  restart and works in another PAL process (#56). Set `PAL_THREAD_STORE=sqlite`. The default `memory` works as
+  before.
+  - The threads live in a SQLite file, `PAL_THREAD_STORE_PATH` (default `~/.pal/threads.sqlite3`), that all PAL
+    processes of the user share. The file has mode 0600; a folder that PAL makes has mode 0700.
+  - The `clink` session id is part of the stored turn, so a `codex` follow-up can resume its session after a
+    restart.
+  - Each change is one transaction (WAL mode). A user turn and its answer are stored in one transaction, so two
+    processes on the same thread keep the order of #49.
+  - Threads expire after `CONVERSATION_TIMEOUT_HOURS`, as in memory. Above `PAL_THREAD_STORE_MAX_MB` (default
+    200), PAL removes the oldest threads and logs a warning. PAL does not write an entry whose key names a secret
+    (for example `api_key`).
+  - See [Keep Threads on Disk](docs/context-revival.md#keep-threads-on-disk).
 
 ### Bug Fixes
 
