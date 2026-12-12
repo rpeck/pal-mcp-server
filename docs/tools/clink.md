@@ -4,7 +4,7 @@
 
 The `clink` tool transforms your CLI into a multi-agent orchestrator. Launch isolated Codex instances from _within_ Codex, delegate to Gemini's 1M context, or run specialized Claude agents—all while preserving conversation continuity. Instead of context-switching or token bloat, spawn fresh subagents that handle complex tasks in isolation and return only the results you need.
 
-> **CAUTION**: Clink launches real CLI agents with relaxed permission flags (Gemini ships with `--yolo`, Codex with `--dangerously-bypass-approvals-and-sandbox`, Claude with `--permission-mode acceptEdits`) so they can edit files and run tools autonomously via MCP. If that’s more access than you want, remove those flags—the CLI can still open/read files and report findings, it just won’t auto-apply edits. You can also tighten role prompts or system prompts with stop-words/guardrails, or disable clink entirely. Otherwise, keep the shipped presets confined to workspaces you fully trust.
+> **CAUTION**: Clink launches real CLI agents with relaxed permission flags (Gemini ships with `--yolo`, Codex with `--dangerously-bypass-approvals-and-sandbox`, Claude with `--permission-mode acceptEdits`; `agy` runs in its own `auto` mode) so they can edit files and run tools autonomously via MCP. If that’s more access than you want, remove those flags—the CLI can still open/read files and report findings, it just won’t auto-apply edits. You can also tighten role prompts or system prompts with stop-words/guardrails, or disable clink entirely. Otherwise, keep the shipped presets confined to workspaces you fully trust.
 
 ## Why Use Clink (CLI + Link)?
 
@@ -78,7 +78,7 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 ## Tool Parameters
 
 - `prompt`: Your question or task for the external CLI (required)
-- `cli_name`: Which CLI to use - `gemini` (default), `claude`, `codex`, or add your own in `conf/cli_clients/`
+- `cli_name`: Which CLI to use - `gemini` (default), `claude`, `codex`, `agy` (Antigravity CLI), or add your own in `conf/cli_clients/`
 - `role`: Preset role - `default`, `planner`, `codereviewer` (default: `default`)
 - `files`: Optional file paths for context (references only, CLI opens files itself)
 - `images`: Optional image paths for visual context
@@ -99,7 +99,7 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
 ### Working folder
 
 - `working_directory_absolute_path` sets the process folder of the CLI, for every client (`codex`, `gemini`,
-  `claude`). Use it to point the CLI at the project to work on: relative paths and "this repo" then mean that
+  `claude`, `agy`). Use it to point the CLI at the project to work on: relative paths and "this repo" then mean that
   folder.
 - The path must be absolute (`~` is expanded) and must be an existing directory. Otherwise PAL rejects the call
   before the CLI runs.
@@ -120,6 +120,14 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
   | `cli_effort` | `-c model_reasoning_effort="<effort>"` |
 
   A per-call value replaces a `-m` or a `model_reasoning_effort` override from the config or the role.
+- For `agy`:
+
+  | Input        | Argument             |
+  |--------------|----------------------|
+  | `cli_model`  | `--model <model>`    |
+  | `cli_effort` | `--effort <effort>`  |
+
+  A per-call value replaces a `--model` or an `--effort` from the config or the role.
 - The client config lists the allowed values:
 
   ```json
@@ -131,12 +139,26 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
   - A client with an empty list (the default) rejects the input.
   - The shipped `codex.json` lists the models of Codex CLI 0.164.0 and the efforts `low` to `max`. `ultra`
     (automatic task delegation) is left out; add it in `~/.pal/cli_clients/codex.json` if you want it.
+  - The shipped `agy.json` lists the efforts `low` to `max` and only the two model slugs that the Antigravity
+    docs show (`gemini-4-neon-xhigh`, `gemini-4-hydrogen-medium`). `agy models` lists the slugs of your account.
+    Add them in `~/.pal/cli_clients/agy.json`. A slug that agy does not know fails with agy's error (exit status
+    1); agy does not fall back to another model.
 - `gemini` and `claude` do not take these inputs yet. A call that passes them is rejected, and a config with
   `allowed_models` or `allowed_efforts` for them fails to load.
 - A follow-up that switches to another CLI also inherits `cli_model` and `cli_effort` of the first call. If that
   CLI does not take them, pass `""` to clear them.
 
-### Codex sessions on a continuation
+### CLI sessions on a continuation
+
+`codex` and `agy` keep their own sessions, and a follow-up continues them. The rules below are the same for both
+CLIs. Only the argument that resumes the session differs:
+
+| CLI     | Session id                                    | Resume argument                     |
+|---------|-----------------------------------------------|-------------------------------------|
+| `codex` | `thread_id` of the `thread.started` event     | `codex exec ... resume <id> -`      |
+| `agy`   | `conversation_id` of the JSON envelope        | `agy ... --conversation <id> -p ...` |
+
+#### Codex sessions
 
 Codex keeps its own sessions. A `clink` follow-up continues the Codex session, so Codex keeps its own tool
 results and working state.
@@ -165,6 +187,18 @@ results and working state.
 - PAL never uses `codex exec resume --last`: with parallel calls, the most recent session can belong to another
   caller.
 - The thread stores the user's turn and the answer as for any other call.
+
+#### agy conversations
+
+- The same rules apply. PAL stores the `conversation_id` of each agy answer, and a follow-up in the same CLI, role
+  and folder runs `agy ... --conversation <id> -p <new prompt>`.
+- agy no longer has the conversation when the resume fails before a turn runs: the run exits non-zero, and its
+  envelope has no turn (`num_turns` 0), no response and no tokens (or there is no envelope). PAL then starts a new
+  conversation with PAL's history, with `cli_session_fallback: true`.
+- A failure after the turn started (`num_turns` above 0, a response or tokens) stays an error. PAL does not run
+  the task again.
+- PAL never uses `--continue` (`-c`): with parallel calls, the most recent conversation can belong to another
+  caller. Do not add it to `additional_args` or `role_args`.
 
 ### Codex sandbox per role
 
@@ -196,6 +230,69 @@ results and working state.
 - Only `codex` has this setting. A `sandbox` in a `gemini` or `claude` role fails to load, and an unknown value
   fails with the list of values.
 - The shipped `codereviewer` role does not set `sandbox`: its behavior does not change.
+
+## Antigravity CLI (`agy`)
+
+`conf/cli_clients/agy.json` runs the Antigravity CLI in headless mode:
+
+```
+agy --output-format json --print-timeout <seconds>s [--model <model>] [--effort <effort>] [--conversation <id>] -p <prompt>
+```
+
+- **Prompt:** agy takes the prompt as the value of `-p`, not on stdin. (agy reads stdin only with
+  `--input-format stream-json`.) PAL puts `-p <prompt>` at the end of the command, and drops a `-p`,
+  `--print` or `--prompt` from `additional_args` or `role_args`.
+  - The response metadata `command` shows `<prompt: N characters>`, not the prompt.
+  - A prompt larger than 131071 bytes fails before agy runs, because Linux limits one argument to 128 KiB. This can
+    happen when PAL sends a long history to a new conversation. Start a new thread, or send less history.
+- **Output:** agy prints one JSON envelope. PAL returns `response` and puts these fields in the response metadata:
+
+  | Envelope field     | Metadata key           |
+  |--------------------|------------------------|
+  | `conversation_id`  | `conversation_id`, `cli_session_id` |
+  | `status`           | `agy_status`           |
+  | `num_turns`        | `num_turns`            |
+  | `duration_seconds` | `agy_duration_seconds` |
+  | `usage`            | `usage`                |
+
+  - A `status` other than `SUCCESS` (`ERROR`, `CANCELED`, `INTERRUPTED`, `INVALID`, `WAITING`, `RUNNING`) is
+    an error, with the envelope's `error` as the message.
+  - A non-zero exit status is an error. The message names the exit status (`1`: a general error, for example an
+    unknown model or no sign-in; `2`: a stream validation error), the envelope's status and its `error`.
+- **Timeout:** PAL passes `--print-timeout` from the client's `timeout_seconds` (default 1800), less a margin of
+  30 seconds (a tenth of a shorter timeout), so agy stops before PAL stops the process. The default is
+  `--print-timeout 1770s`. A `--print-timeout` in `additional_args` or `role_args` replaces it.
+- **Permissions:** the shipped config passes no permission flag, so agy uses its own default. Since agy 1.5.7 that
+  is the `auto` mode, unless `agentMode` in `~/.gemini/antigravity-cli/settings.json` sets another mode.
+  - `auto` approves edits in the workspace and safe commands. It denies risky actions that need an approval,
+    because no one can approve them in headless mode. agy writes a notice to stderr and continues.
+  - To pin a mode, add `--mode auto`, `--mode accept-edits` or `--mode plan` to `additional_args` or to a role's
+    `role_args`.
+  - `--dangerously-skip-permissions` approves every tool call, also writes outside the workspace and risky
+    commands. Add it only on purpose, and only for workspaces that you trust fully, as for the Codex bypass flag.
+  - `--sandbox` adds terminal restrictions.
+- **Sign-in:** headless runs use the credentials of an earlier interactive `agy` session. Without them, agy exits
+  with an `authentication required` error.
+
+### Flags checked against agy 1.5.30
+
+These flags are in the `agy --help` output of agy 1.5.30 (checked 2026-12-12): `-p`/`--print`/`--prompt`,
+`--output-format` (`text`, `json`, `stream-json`), `--conversation` (aliases `-r` and `--resume`),
+`--continue`/`-c`, `--model`, `--effort`, `--print-timeout` (default `0s`), `--mode`, `--sandbox` and
+`--dangerously-skip-permissions`. No live prompt ran, so the envelope shape comes from the
+[headless docs](https://antigravity.google/docs/cli/headless/).
+
+Differences between `agy --help` and the docs:
+
+- `--effort` in the help also takes `none`. The docs list `low` to `max` only. The shipped allow-list has
+  `low` to `max`.
+- The help lists `--mode` (`accept-edits`, `auto`, `plan`). The flag table of the headless docs does not.
+- The help gives `-r` and `--resume` as aliases of `--conversation`. The docs do not.
+- The help does not say if `-p` takes a value. The docs show `agy -p "<prompt>"`, and give no default for `-p`, as
+  for other flags that take a value. PAL puts the prompt right after `-p`, at the end of the command, so it works
+  in both cases.
+- The docs do not say what agy prints when `--conversation` names a conversation that it no longer has. PAL's
+  fallback rule above is an assumption until a live check.
 
 ## Usage Examples
 
@@ -234,7 +331,7 @@ then codereview to verify the implementation"
 
 1. **Your request** - You ask your current CLI to use `clink` with a specific CLI and role
 2. **Background execution** - PAL spawns the configured CLI (e.g., `gemini --output-format json`)
-3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt (a Codex follow-up resumes the Codex session instead, see [Codex sessions](#codex-sessions-on-a-continuation))
+3. **Context forwarding** - Your prompt, files (as references), and conversation history are sent as part of the prompt (a Codex or agy follow-up resumes the CLI's session instead, see [CLI sessions](#cli-sessions-on-a-continuation))
 4. **CLI processing** - Gemini (or other CLI) uses its own tools: web search, file access, thinking modes
 5. **Seamless return** - Results flow back into your conversation with full context preserved
 6. **Continuation support** - Future tools and models can reference Gemini's findings via [continuation support](../context-revival.md) within PAL.
@@ -254,6 +351,7 @@ Clink configurations live in `conf/cli_clients/`. We ship presets for the suppor
 - `gemini.json` – runs `gemini --telemetry false --yolo -o json`
 - `claude.json` – runs `claude --print --output-format json --permission-mode acceptEdits --model sonnet`
 - `codex.json` – runs `codex exec --json --dangerously-bypass-approvals-and-sandbox`
+- `agy.json` – runs `agy --output-format json --print-timeout 1770s -p <prompt>` in agy's own permission mode
 
 > **CAUTION**: These flags intentionally bypass each CLI's safety prompts so they can edit files or launch tools autonomously via MCP. Only enable them in trusted sandboxes and tailor role prompts or CLI configs if you need more guardrails.
 
@@ -277,6 +375,7 @@ Ensure the relevant CLI is installed and configured:
 - [Claude Code](https://www.anthropic.com/claude-code)
 - [Gemini CLI](https://github.com/google-gemini/gemini-cli)
 - [Codex CLI](https://docs.sourcegraph.com/codex)
+- [Antigravity CLI](https://antigravity.google/docs/cli/) (`agy`): sign in once in an interactive session
 
 ## Related Guides
 

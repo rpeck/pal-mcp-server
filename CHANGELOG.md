@@ -6,6 +6,18 @@
 
 ### Features
 
+- `clink` runs the Antigravity CLI: `cli_name: "agy"` (#51). See [Antigravity CLI](docs/tools/clink.md#antigravity-cli-agy).
+  - PAL runs `agy --output-format json ... -p <prompt>` and returns the `response` of the JSON envelope. A status
+    other than `SUCCESS` or a non-zero exit status is an error, with agy's `error` and the meaning of the exit
+    status (`1` or `2`).
+  - A follow-up continues agy's own conversation: `--conversation <id>`, with only the new input. If agy no longer
+    has the conversation, PAL starts a new one with PAL's history. A failure after the turn started stays an error,
+    so a task never runs twice. PAL never uses `--continue`.
+  - `cli_model` and `cli_effort` become `--model` and `--effort`, checked against `allowed_models` and
+    `allowed_efforts` in `agy.json`. `working_directory_absolute_path` sets agy's folder.
+  - `--print-timeout` comes from the client's `timeout_seconds`, less a margin, so agy stops before PAL kills it.
+  - agy runs in its own permission mode (`auto` by default). `--dangerously-skip-permissions` is not set.
+  - The prompt is an argument, so a prompt larger than 128 KiB fails before agy runs.
 - Read API keys from 1Password: set a variable to an `op://` secret reference, and PAL reads the secret with
   `op read` on first use and keeps it until it stops. If 1Password is locked, `op` shows a Touch ID prompt. PAL
   waits up to `PAL_OP_TIMEOUT_SECONDS` (default 60) for it. If the read fails, PAL logs one warning and treats the
