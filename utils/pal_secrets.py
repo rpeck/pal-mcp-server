@@ -6,7 +6,7 @@ Commands:
 - ``init``: give the venv a private Python copy, and install two LaunchAgents (``refresh`` and ``expire``, each
   every 15 minutes and at login). The refresh job prompts only when the cache runs out and the user is present.
 - ``refresh``: read every cached reference from 1Password in one ``op`` process, then write a new keychain.
-- ``status``: show the state of the cache. Never shows a value.
+- ``status``: show the state of the cache and the configuration sources. Never shows a value.
 - ``expire``: delete the cache if it has expired or locked.
 - ``clear``: delete the cache now.
 - ``uninstall``: remove the LaunchAgents, delete the cache, and restore the venv's Python link.
@@ -33,6 +33,7 @@ import tempfile
 import time
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from utils import op_keychain_cache as cache
 
@@ -96,33 +97,139 @@ def _read_dotenv(path: Path) -> dict[str, str]:
     return {key: value for key, value in dotenv_values(path).items() if value is not None}
 
 
-def _pal_env_blocks(config_path: Path) -> list[dict[str, str]]:
-    """Return the ``env`` blocks of every MCP server named ``pal`` in a Claude Code or Claude Desktop config."""
+def codex_config_path() -> Path:
+    """Return the Codex configuration file: ``$CODEX_HOME/config.toml``, else ``~/.codex/config.toml``."""
 
-    try:
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
+    home = os.environ.get("CODEX_HOME", "").strip()
+    return (Path(home).expanduser().absolute() if home else Path.home() / ".codex") / "config.toml"
+
+
+def client_config_paths() -> list[Path]:
+    """Return the configuration files of the MCP clients that can start PAL: Claude Code, Claude Desktop, Codex."""
+
+    return [CLAUDE_CODE_CONFIG, CLAUDE_DESKTOP_CONFIG, codex_config_path()]
+
+
+class SourceView(NamedTuple):
+    """The variables that one PAL process sees, and the name of the place that starts that process."""
+
+    name: str
+    variables: Mapping[str, str]
+
+
+class ClientConfig(NamedTuple):
+    """What pal-secrets found in one MCP client configuration file.
+
+    ``problem`` tells why the file cannot be read. It never holds text from the file, because a key or a value
+    in the file can hold a reference.
+    """
+
+    client: str
+    path: Path
+    found: bool
+    blocks: list[dict[str, str]]
+    problem: str | None = None
+
+
+# A quoted part of a parser message can repeat a key from the file. A short part is one character, for example
+# ']' or '\n', and is safe.
+_QUOTED_TEXT = re.compile(r"'[^']{5,}'|\"[^\"]{5,}\"")
+
+
+def _client_name(path: Path) -> str:
+    if path.suffix == ".toml":
+        return "Codex"
+    return {CLAUDE_CODE_CONFIG.name: "Claude Code", CLAUDE_DESKTOP_CONFIG.name: "Claude Desktop"}.get(
+        path.name, path.name
+    )
+
+
+def _parse_problem(kind: str, exc: ValueError) -> str:
+    """Describe a parser error in one short line, without the quoted text of the file."""
+
+    lines = str(exc).strip().splitlines()
+    text = _QUOTED_TEXT.sub("'...'", lines[0] if lines else type(exc).__name__)
+    return f"not valid {kind}: {text[:200]}"
+
+
+def _load_toml(text: str) -> dict:
+    # tomllib is in the standard library from Python 3.11. Python 3.10 uses the tomli package (requirements.txt).
+    if sys.version_info >= (3, 11):
+        import tomllib
+    else:
+        import tomli as tomllib
+    return tomllib.loads(text)
+
+
+def _server_maps(path: Path, text: str) -> list[object]:
+    """Return the maps of MCP servers in a configuration file. Raise ValueError if the file does not parse."""
+
+    if path.suffix == ".toml":
+        # Codex: [mcp_servers.pal] with its [mcp_servers.pal.env] table.
+        return [_load_toml(text).get("mcp_servers")]
+    config = json.loads(text)
+    if not isinstance(config, dict):
         return []
-    except (OSError, ValueError) as exc:
-        print(f"warning: cannot read {config_path}: {exc}", file=sys.stderr)
-        return []
-    servers = [config.get("mcpServers", {})]
+    projects = config.get("projects")
+    projects = projects.values() if isinstance(projects, dict) else []
     # Claude Code also keeps servers per project directory.
-    servers += [project.get("mcpServers", {}) for project in config.get("projects", {}).values()]
+    return [config.get("mcpServers"), *(project.get("mcpServers") for project in projects if isinstance(project, dict))]
+
+
+def read_client_config(path: Path) -> ClientConfig:
+    """Return the ``env`` blocks of every MCP server named ``pal`` in a Claude Code, Claude Desktop or Codex config.
+
+    A missing file is not a problem: the client is optional. A file that cannot be read or parsed gives a problem
+    and no blocks, so that the other sources still work.
+    """
+
+    client = _client_name(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ClientConfig(client, path, found=False, blocks=[])
+    except UnicodeDecodeError:
+        return ClientConfig(client, path, found=True, blocks=[], problem="the file is not UTF-8 text")
+    except OSError as exc:
+        return ClientConfig(client, path, found=True, blocks=[], problem=f"{type(exc).__name__}: {exc.strerror}")
+    kind = "TOML" if path.suffix == ".toml" else "JSON"
+    try:
+        server_maps = _server_maps(path, text)
+    except ImportError:
+        return ClientConfig(
+            client, path, found=True, blocks=[], problem="Python 3.10 needs the tomli package; run ./run-server.sh"
+        )
+    except ValueError as exc:
+        return ClientConfig(client, path, found=True, blocks=[], problem=_parse_problem(kind, exc))
     blocks = []
-    for server_map in servers:
+    for server_map in server_maps:
         server = server_map.get(PAL_SERVER_NAME) if isinstance(server_map, dict) else None
         env = server.get("env") if isinstance(server, dict) else None
         if isinstance(env, dict):
             blocks.append({key: value for key, value in env.items() if isinstance(value, str)})
-    return blocks
+    return ClientConfig(client, path, found=True, blocks=blocks)
 
 
-def configuration_sources(
-    env_path: Path = ENV_PATH,
-    config_paths: Iterable[Path] = (CLAUDE_CODE_CONFIG, CLAUDE_DESKTOP_CONFIG),
-) -> list[tuple[str, dict[str, str]]]:
-    """Return ``(name, variables)`` for each PAL process: the variables as that process sees them.
+def read_client_configs(config_paths: Iterable[Path] | None = None) -> list[ClientConfig]:
+    """Read each client configuration. Warn on stderr about each file that cannot be read."""
+
+    configs = [read_client_config(path) for path in (client_config_paths() if config_paths is None else config_paths)]
+    for config in configs:
+        if config.problem:
+            print(
+                f"warning: cannot read the {config.client} configuration {config.path}: {config.problem}; "
+                "pal-secrets skips this file",
+                file=sys.stderr,
+            )
+    return configs
+
+
+def _force_env_override(dotenv: Mapping[str, str]) -> bool:
+    return (dotenv.get("PAL_MCP_FORCE_ENV_OVERRIDE") or "").strip().lower() == "true"
+
+
+def process_views(env_path: Path, configs: Iterable[ClientConfig]) -> list[SourceView]:
+    """Return the variables of each PAL process that the client configurations start.
 
     This follows utils/env.py. An MCP client starts PAL with its ``env`` block, and ``.env`` fills the keys that the
     block does not set. With ``PAL_MCP_FORCE_ENV_OVERRIDE=true`` in ``.env``, PAL uses ``.env`` only. Without a
@@ -130,13 +237,25 @@ def configuration_sources(
     """
 
     dotenv = _read_dotenv(env_path)
-    force = (dotenv.get("PAL_MCP_FORCE_ENV_OVERRIDE") or "").strip().lower() == "true"
+    force = _force_env_override(dotenv)
     views = []
-    for path in config_paths:
-        for index, block in enumerate(_pal_env_blocks(path)):
+    for config in configs:
+        # "config.toml" alone does not tell the client, so the Codex views carry its name.
+        label = f"Codex {config.path.name}" if config.client == "Codex" else config.path.name
+        for index, block in enumerate(config.blocks):
             variables = dict(dotenv) if force else {**dotenv, **block}
-            views.append((f"{path.name} ({PAL_SERVER_NAME} #{index + 1})", variables))
-    return views or [(".env", dotenv)]
+            views.append(SourceView(f"{label} ({PAL_SERVER_NAME} #{index + 1})", variables))
+    return views or [SourceView(".env", dotenv)]
+
+
+def configuration_sources(env_path: Path | None = None, config_paths: Iterable[Path] | None = None) -> list[SourceView]:
+    """Return a ``SourceView`` for each PAL process: the variables as that process sees them.
+
+    ``env_path`` defaults to PAL's ``.env``, and ``config_paths`` to client_config_paths(). See process_views for
+    the rules.
+    """
+
+    return process_views(ENV_PATH if env_path is None else env_path, read_client_configs(config_paths))
 
 
 def collect_references(
@@ -573,7 +692,8 @@ def _refresh_locked(args: argparse.Namespace, identity: cache.Identity, keychain
     references = _accounted_references(configuration_sources())
     if not references:
         raise PalSecretsError(
-            "found no op:// references in .env, ~/.claude.json, the Claude Desktop config or PAL_OP_CACHE_REFERENCES"
+            "found no op:// references in .env, ~/.claude.json, the Claude Desktop config, the Codex config or "
+            "PAL_OP_CACHE_REFERENCES"
         )
     if args.if_needed:
         state = cache.read_state(identity.cdhash)
@@ -752,8 +872,19 @@ def command_clear(args: argparse.Namespace) -> int:
     return 0
 
 
+def _describe_config(config: ClientConfig) -> str:
+    if config.problem:
+        return f"cannot read: {config.problem}"
+    if not config.found:
+        return "not found"
+    count = len(config.blocks)
+    return f"{count} {PAL_SERVER_NAME} server{'s' if count != 1 else ''}" if count else f"no {PAL_SERVER_NAME} server"
+
+
 def command_status(args: argparse.Namespace) -> int:
-    sources = configuration_sources()
+    # Read the client configurations here, so that a problem shows once, on its source line.
+    configs = [read_client_config(path) for path in client_config_paths()]
+    sources = process_views(ENV_PATH, configs)
     print(f"PAL_OP_CACHE: {_first_setting(sources, 'PAL_OP_CACHE') or 'off (not set)'}")
     print(f"PAL_OP_ACCOUNT: {_first_setting(sources, 'PAL_OP_ACCOUNT') or 'not set'}")
     for label in (REFRESH_LABEL, EXPIRE_LABEL):
@@ -774,6 +905,13 @@ def command_status(args: argparse.Namespace) -> int:
         print(f"Cache {path.name}{mine}: {keychain.state(path)}{expiry}")
     if not caches:
         print("Cache: none")
+
+    print("Sources:")
+    print(f"  .env: {ENV_PATH} ({'found' if ENV_PATH.exists() else 'not found'})")
+    for config in configs:
+        print(f"  {config.client}: {config.path} ({_describe_config(config)})")
+    if _force_env_override(_read_dotenv(ENV_PATH)):
+        print("  PAL_MCP_FORCE_ENV_OVERRIDE=true in .env: each PAL process uses .env only")
 
     cached = set(own_state.entries) if own_state else set()
     references, missing = collect_references(sources)
@@ -857,10 +995,19 @@ def _agent_plist(python: Path, label: str, arguments: list[str], path_value: str
         "Label": label,
         "ProgramArguments": [str(python), str(SCRIPT_PATH), *arguments],
         "WorkingDirectory": str(PROJECT_ROOT),
-        "EnvironmentVariables": {"PATH": path_value},
+        "EnvironmentVariables": _agent_environment(path_value),
         "StandardOutPath": str(LOG_PATH),
         "StandardErrorPath": str(LOG_PATH),
     }
+
+
+def _agent_environment(path_value: str) -> dict[str, str]:
+    """Return the environment of a LaunchAgent. It keeps CODEX_HOME, so that refresh reads the same Codex config."""
+
+    environment = {"PATH": path_value}
+    if os.environ.get("CODEX_HOME", "").strip():
+        environment["CODEX_HOME"] = str(codex_config_path().parent)
+    return environment
 
 
 def _install_agent(label: str, plist: dict) -> None:
@@ -918,7 +1065,7 @@ def build_parser() -> argparse.ArgumentParser:
     refresh.add_argument("--notify", action="store_true", help="show a notification on failure (for launchd)")
     refresh.set_defaults(handler=command_refresh)
     for name, handler, text in (
-        ("status", command_status, "show the state of the cache"),
+        ("status", command_status, "show the state of the cache and the configuration sources"),
         ("expire", command_expire, "delete the cache if it has expired or locked"),
         ("clear", command_clear, "delete the cache now"),
         ("uninstall", command_uninstall, "remove the LaunchAgents and the cache, and restore the Python link"),

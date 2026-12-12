@@ -70,6 +70,17 @@ Desktop):
 The `PATH` entry is necessary only for Claude Desktop, and only when it does not already include the
 folder of `op`.
 
+For Codex, edit `~/.codex/config.toml`, or `$CODEX_HOME/config.toml` if you set `CODEX_HOME`:
+
+```toml
+[mcp_servers.pal]
+command = "/path/to/pal-mcp-server/.pal_venv/bin/python"
+args = ["/path/to/pal-mcp-server/server.py"]
+
+[mcp_servers.pal.env]
+GEMINI_API_KEY = "op://my-vault/gemini-api-key/credential"
+```
+
 **`.env`:**
 
 ```env
@@ -301,8 +312,9 @@ You change no configuration. The copy has the same Python version and the same p
 
 `refresh` runs outside PAL, so it works out what each PAL process sees, with the same rules as PAL:
 
-- For each server named `pal` in `~/.claude.json` (also the servers of each project) and in the Claude Desktop
-  configuration: its `env` block, with `.env` for the variables that the block does not set.
+- For each server named `pal` in `~/.claude.json` (also the servers of each project), in the Claude Desktop
+  configuration, and in the Codex configuration (`[mcp_servers.pal]`): its `env` block, with `.env` for the
+  variables that the block does not set.
 - With `PAL_MCP_FORCE_ENV_OVERRIDE=true` in `.env`: `.env` only.
 - If no client configuration has a `pal` server: `.env` only.
 
@@ -313,13 +325,35 @@ variable that has no account, and caches the others. `status` shows each referen
 
 The `PAL_OP_ACCOUNT` settings, `PAL_OP_TIMEOUT_SECONDS` and the cache settings are never cached.
 
+If two clients use the same reference with the same account, `refresh` reads it once, and `status` shows it once
+with both places. The same reference with two different accounts gives two entries.
+
+The configuration files:
+
+| Client | File |
+|---|---|
+| Claude Code | `~/.claude.json` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Codex | `$CODEX_HOME/config.toml` if `CODEX_HOME` is set, else `~/.codex/config.toml` |
+
+- `status` lists each file under `Sources`, with the number of `pal` servers in it, `not found`, or the reason
+  why it cannot be read.
+- A missing file is not an error: each client is optional.
+- A file that does not parse gives one short warning with the file name and the problem, for example
+  `not valid TOML: Expected ']' at the end of a table declaration (at line 4, column 21)`. The warning never shows
+  a reference or a value. `refresh` skips that file and uses the other sources.
+- `init` writes `CODEX_HOME` into the LaunchAgents when it is set, so that the refresh job reads the same Codex
+  file. After you change `CODEX_HOME`, run `init` again.
+- Python 3.11 and later read TOML with the standard library. On Python 3.10, pal-secrets needs the `tomli`
+  package. `./run-server.sh` installs it from `requirements.txt`.
+
 ### Commands
 
 | Command | What it does |
 |---|---|
 | `init` | Makes the private Python copy and installs the two LaunchAgents. Safe to run again. |
 | `refresh` | Reads the references from 1Password and writes a new cache. `--if-needed` skips when the cache has more than 1 hour left. `--when-present` (for launchd) also skips when nobody is at the Mac, and during the back-off after a failed refresh. `--ttl-minutes` sets a shorter expiry, for a test: stop the refresh agent first (`launchctl bootout gui/$(id -u)/org.pal-mcp-server.pal-secrets.refresh`), or it replaces the short cache within 15 minutes. `init` starts it again. |
-| `status` | Shows the settings, the LaunchAgents, the Python, the cache state and expiry, and which references are cached. Never shows a value. |
+| `status` | Shows the settings, the LaunchAgents, the Python, the cache state and expiry, the configuration sources, and which references are cached with the places that use them. Never shows a value. |
 | `expire` | Deletes the cache if it has expired or is locked. launchd runs it every 15 minutes. |
 | `clear` | Deletes the cache now. |
 | `uninstall` | Removes the LaunchAgents, deletes the cache, and puts the venv's Python link back. |
@@ -333,6 +367,11 @@ The `PAL_OP_ACCOUNT` settings, `PAL_OP_TIMEOUT_SECONDS` and the cache settings a
 - **A PAL process that started before a refresh** sees the new cache as locked. Values that it read before stay
   in its memory. For a value that it reads for the first time after the refresh, it runs `op read`.
 - **An SSH session** does not see the keychain as unlocked. PAL in an SSH session runs `op read`.
+- **A Codex sandbox** can block the keychain. In a Codex shell tool call, `status` can fail with
+  `SecKeychainGetStatus` error `-50`, while the same command in Terminal works. This is a limit of the sandbox. It
+  does not show that the PAL MCP server of Codex cannot use the cache, because Codex does not start that server
+  in the sandbox. To check the cache, run `status` in Terminal on the Mac. To check that PAL reads the cache, run
+  `grep "keychain cache" logs/mcp_server.log`. Keep the sandbox and the keychain settings as they are.
 - **The prompt needs the 1Password app and somebody at the Mac.** launchd can show the 1Password prompt
   (tested on macOS 27.2). If it fails, the notification appears, and the job tries again after the back-off.
   You can also run `refresh` in Terminal.
