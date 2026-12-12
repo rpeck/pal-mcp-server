@@ -11,7 +11,7 @@ Tests the complete image support pipeline:
 import os
 import tempfile
 import uuid
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -85,7 +85,7 @@ class TestImageSupportIntegration:
     @patch("utils.conversation_memory.get_storage")
     def test_add_turn_with_images(self, mock_storage):
         """Test adding a conversation turn with images."""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Mock the Redis operations to return success
@@ -317,7 +317,7 @@ class TestImageSupportIntegration:
     @patch("utils.conversation_memory.get_storage")
     def test_cross_tool_image_context_preservation(self, mock_storage):
         """Test that images are preserved across different tools in conversation."""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Mock the Redis operations to return success
@@ -455,7 +455,7 @@ class TestImageSupportIntegration:
     @patch("utils.conversation_memory.get_storage")
     def test_conversation_memory_thread_chaining_with_images(self, mock_storage):
         """Test that images work correctly with conversation thread chaining."""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Mock the Redis operations to return success

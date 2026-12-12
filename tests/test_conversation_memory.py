@@ -7,7 +7,7 @@ discussions in stateless MCP environments.
 
 import json
 import os
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -31,7 +31,7 @@ class TestConversationMemory:
     @patch("utils.conversation_memory.get_storage")
     def test_create_thread(self, mock_storage):
         """Test creating a new thread"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         thread_id = create_thread("chat", {"prompt": "Hello", "absolute_file_paths": ["/test.py"]})
@@ -48,7 +48,7 @@ class TestConversationMemory:
     @patch("utils.conversation_memory.get_storage")
     def test_get_thread_valid(self, mock_storage):
         """Test retrieving an existing thread"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         test_uuid = "12345678-1234-1234-1234-123456789012"
@@ -80,7 +80,7 @@ class TestConversationMemory:
     @patch("utils.conversation_memory.get_storage")
     def test_get_thread_not_found(self, mock_storage):
         """Test handling thread not found"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
         mock_client.get.return_value = None
 
@@ -90,7 +90,7 @@ class TestConversationMemory:
     @patch("utils.conversation_memory.get_storage")
     def test_add_turn_success(self, mock_storage):
         """Test adding a turn to existing thread"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         test_uuid = "12345678-1234-1234-1234-123456789012"
@@ -116,7 +116,7 @@ class TestConversationMemory:
     @patch("utils.conversation_memory.get_storage")
     def test_add_turn_max_limit(self, mock_storage):
         """Test turn limit enforcement"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         test_uuid = "12345678-1234-1234-1234-123456789012"
@@ -244,7 +244,7 @@ class TestConversationFlow:
     @patch("utils.conversation_memory.get_storage")
     def test_complete_conversation_cycle(self, mock_storage):
         """Test a complete 5-turn conversation until limit reached"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Simulate independent MCP request cycles
@@ -350,7 +350,7 @@ class TestConversationFlow:
         """Test that invalid continuation IDs raise proper error for restart"""
         from server import reconstruct_thread_context
 
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
         mock_client.get.return_value = None  # Thread not found
 
@@ -449,7 +449,7 @@ class TestConversationFlow:
     @patch("utils.conversation_memory.get_storage")
     def test_complete_conversation_with_dynamic_turns(self, mock_storage):
         """Test complete conversation respecting MAX_CONVERSATION_TURNS dynamically"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         thread_id = create_thread("chat", {"prompt": "Start conversation"})
@@ -510,7 +510,7 @@ class TestConversationFlow:
 
         ModelProviderRegistry.clear_cache()
 
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Start conversation with files using a simple tool
@@ -671,7 +671,7 @@ class TestConversationFlow:
     @patch("utils.conversation_memory.get_storage")
     def test_stateless_request_isolation(self, mock_storage):
         """Test that each request cycle is independent but shares context via Redis"""
-        mock_client = Mock()
+        mock_client = MagicMock()
         mock_storage.return_value = mock_client
 
         # Simulate two different "processes" accessing same thread
