@@ -79,7 +79,11 @@ class CLinkRequest(BaseModel):
     @field_validator("working_directory_absolute_path")
     @classmethod
     def _existing_directory(cls, value: str | None) -> str | None:
-        """An absolute path ('~' is expanded) of an existing directory, as chat requires; a bad path runs nothing."""
+        """
+        An absolute path ('~' is expanded) of an existing directory, as chat requires; a bad path runs nothing.
+
+        The path is normalized, so that "/a/b/" and "/a/b" are the same folder for a session resume.
+        """
         if not value:
             return value
         expanded = os.path.expanduser(value)
@@ -87,7 +91,7 @@ class CLinkRequest(BaseModel):
             raise ValueError(f"must be an absolute path (you may use '~'). Received: {value}")
         if not os.path.isdir(expanded):
             raise ValueError(f"must reference an existing directory. Received: {value}")
-        return expanded
+        return os.path.normpath(expanded)
 
 
 class CLinkTool(SimpleTool):

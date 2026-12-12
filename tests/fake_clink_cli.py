@@ -8,7 +8,8 @@ The fake prints what the real CLI prints in clink's output mode:
   (FAKE_CODEX_NEW_SESSION, else a random one); `codex exec ... resume <id> -` keeps the id, or answers in the
   session FAKE_CODEX_RESUMED_AS. A resume of an id in FAKE_CODEX_MISSING_SESSIONS fails before any event, as Codex
   0.164.0 does when it finds no rollout for the id: an error on stderr and exit status 1. With
-  FAKE_CODEX_FAIL_AFTER_START set, a run starts its session and then fails with no answer.
+  FAKE_CODEX_FAIL_AFTER_START set, a run starts its session and then fails with no answer. With
+  FAKE_CODEX_SLEEP_SECONDS set, a run starts its session and then waits that many seconds before it answers.
 - `gemini -o json` and `claude --output-format json`: one JSON object.
 """
 
@@ -26,6 +27,7 @@ _SCRIPT = r"""
 import json
 import os
 import sys
+import time
 import uuid
 
 program = os.path.basename(sys.argv[0])
@@ -44,6 +46,9 @@ if program == "codex":
         session_id = os.environ.get("FAKE_CODEX_RESUMED_AS") or session_id
     else:
         session_id = os.environ.get("FAKE_CODEX_NEW_SESSION") or str(uuid.uuid4())
+    if os.environ.get("FAKE_CODEX_SLEEP_SECONDS"):
+        print(json.dumps({"type": "thread.started", "thread_id": session_id}), flush=True)
+        time.sleep(float(os.environ["FAKE_CODEX_SLEEP_SECONDS"]))
     if os.environ.get("FAKE_CODEX_FAIL_AFTER_START"):
         print(json.dumps({"type": "thread.started", "thread_id": session_id}))
         sys.stderr.write("Error: the turn failed\n")
@@ -96,6 +101,7 @@ def install_fake_cli(tmp_path: Path, monkeypatch) -> FakeCLI:
         "FAKE_CODEX_RESUMED_AS",
         "FAKE_CODEX_MISSING_SESSIONS",
         "FAKE_CODEX_FAIL_AFTER_START",
+        "FAKE_CODEX_SLEEP_SECONDS",
     ):
         monkeypatch.delenv(name, raising=False)
     return FakeCLI(log_path=log_path)

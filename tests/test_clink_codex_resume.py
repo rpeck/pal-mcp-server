@@ -240,6 +240,52 @@ async def test_an_answer_from_another_session_is_not_reported_as_resumed(fake_cl
 
 
 @pytest.mark.asyncio
+async def test_the_same_folder_with_a_trailing_slash_resumes_the_session(fake_cli, tmp_path):
+    """The folder is normalized, so another spelling of the same folder does not start a new session."""
+    project = tmp_path / "project"
+    project.mkdir()
+    result = await call(
+        "server",
+        {"prompt": FIRST_PROMPT, "cli_name": "codex", "working_directory_absolute_path": str(project)},
+    )
+    thread_id = payload_of(result)["continuation_offer"]["continuation_id"]
+
+    result = await call(
+        "server",
+        {
+            "prompt": SECOND_PROMPT,
+            "cli_name": "codex",
+            "continuation_id": thread_id,
+            "working_directory_absolute_path": f"{project}/",
+        },
+    )
+
+    run = fake_cli.last_run()
+    assert resume_tail(run["argv"]) == ["resume", SESSION_ID, "-"]
+    assert run["cwd"] == str(project.resolve())
+    assert payload_of(result)["metadata"]["working_dir"] == str(project)
+
+
+@pytest.mark.asyncio
+async def test_a_resume_that_times_out_is_an_error_not_a_second_run(fake_cli, monkeypatch):
+    """A timed-out session may have edited files, so clink does not start a new session for the task."""
+    tool = CLinkTool()
+    client = tool._registry.get_client("codex").model_copy(update={"timeout_seconds": 1})
+    monkeypatch.setattr(tool._registry, "get_client", lambda name: client)
+    result = await tool.execute({"prompt": FIRST_PROMPT, "cli_name": "codex"})
+    thread_id = payload_of(result)["continuation_offer"]["continuation_id"]
+    monkeypatch.setenv("FAKE_CODEX_SLEEP_SECONDS", "30")
+
+    with pytest.raises(ToolExecutionError) as error:
+        await tool.execute({"prompt": SECOND_PROMPT, "cli_name": "codex", "continuation_id": thread_id})
+
+    assert "timed out" in json.loads(error.value.payload)["content"]
+    assert len(fake_cli.runs()) == 2
+    assert "resume" in fake_cli.last_run()["argv"]
+    assert len(get_thread(thread_id).turns) == 2
+
+
+@pytest.mark.asyncio
 async def test_a_thread_whose_last_answer_is_from_another_tool_starts_a_new_session(fake_cli):
     thread_id = create_thread("chat", {"prompt": "first"})
     add_turn(thread_id, "user", "first", tool_name="chat")
