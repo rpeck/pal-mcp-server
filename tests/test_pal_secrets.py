@@ -213,8 +213,209 @@ def test_a_broken_config_file_is_skipped_with_a_warning(tmp_path, capsys):
     broken = tmp_path / ".claude.json"
     broken.write_text("{not json")
 
-    assert pal_secrets._pal_env_blocks(broken) == []
-    assert "cannot read" in capsys.readouterr().err
+    config = pal_secrets.read_client_config(broken)
+    views = pal_secrets.configuration_sources(tmp_path / ".env", [broken])
+
+    assert config.blocks == [] and config.problem.startswith("not valid JSON")
+    assert [view.name for view in views] == [".env"]
+    assert f"cannot read the Claude Code configuration {broken}" in capsys.readouterr().err
+
+
+# --- Codex configuration ------------------------------------------------------------------------------------------
+
+GEMINI = "op://Private/gemini/credential"
+
+
+@pytest.fixture()
+def clients(tmp_path, monkeypatch):
+    """Point every configuration source at an empty temp folder. CODEX_HOME is tmp_path / "codex"."""
+
+    monkeypatch.setattr(pal_secrets, "ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(pal_secrets, "CLAUDE_CODE_CONFIG", tmp_path / ".claude.json")
+    monkeypatch.setattr(pal_secrets, "CLAUDE_DESKTOP_CONFIG", tmp_path / "claude_desktop_config.json")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    monkeypatch.delenv("PAL_OP_CACHE_REFERENCES", raising=False)
+    (tmp_path / "codex").mkdir()
+    return tmp_path
+
+
+def _write_codex(home: Path, env: dict[str, str]) -> Path:
+    lines = ["[mcp_servers.pal]", 'command = "/pal/.pal_venv/bin/python"', "", "[mcp_servers.pal.env]"]
+    lines += [f"{key} = {json.dumps(value)}" for key, value in env.items()]
+    path = home / "codex" / "config.toml"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def _write_claude(home: Path, env: dict[str, str]) -> None:
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"pal": {"env": env}}}))
+
+
+def test_a_codex_only_reference_is_found(clients, capsys):
+    _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_CACHE": "keychain", "PAL_OP_ACCOUNT": ACCOUNT})
+
+    views = pal_secrets.configuration_sources()
+    references, missing = pal_secrets.collect_references(views)
+
+    assert [view.name for view in views] == ["Codex config.toml (pal #1)"]
+    assert references == {(ACCOUNT, GEMINI): ["Codex config.toml (pal #1) GEMINI_API_KEY"]}
+    assert missing == []
+    assert capsys.readouterr().err == ""
+
+
+def test_the_same_reference_in_two_clients_appears_once(clients):
+    _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+    _write_claude(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+
+    references, _ = pal_secrets.collect_references(pal_secrets.configuration_sources())
+
+    assert references == {
+        (ACCOUNT, GEMINI): [".claude.json (pal #1) GEMINI_API_KEY", "Codex config.toml (pal #1) GEMINI_API_KEY"]
+    }
+
+
+def test_the_same_reference_with_another_account_stays_separate(clients):
+    _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+    _write_claude(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT_GEMINI_API_KEY": "client.1password.com"})
+    (clients / ".env").write_text(f"PAL_OP_ACCOUNT={ACCOUNT}\n")
+
+    references, _ = pal_secrets.collect_references(pal_secrets.configuration_sources())
+
+    assert list(references) == [("client.1password.com", GEMINI), (ACCOUNT, GEMINI)]
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "block", "expected"),
+    [
+        # .env fills the keys that the Codex block does not set.
+        (f"GEMINI_API_KEY={GEMINI}\nPAL_OP_ACCOUNT=team\n", {}, [("team", GEMINI)]),
+        # The Codex block wins over .env.
+        (f"GEMINI_API_KEY={GEMINI}\nPAL_OP_ACCOUNT=team\n", {"PAL_OP_ACCOUNT": "block"}, [("block", GEMINI)]),
+        # With PAL_MCP_FORCE_ENV_OVERRIDE=true, PAL uses .env only.
+        (
+            "PAL_MCP_FORCE_ENV_OVERRIDE=true\nPAL_OP_ACCOUNT=team\n",
+            {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": "block"},
+            [],
+        ),
+        # PAL_OP_CACHE_REFERENCES in the Codex block uses the account of the Codex view.
+        ("", {"PAL_OP_CACHE_REFERENCES": f"{GEMINI}, op://v/extra/f", "PAL_OP_ACCOUNT": "block"}, None),
+    ],
+    ids=["dotenv-fills", "block-wins", "force-override", "cache-references"],
+)
+def test_the_codex_view_follows_the_rules_of_pal(clients, dotenv, block, expected):
+    (clients / ".env").write_text(dotenv)
+    _write_codex(clients, block)
+
+    references, _ = pal_secrets.collect_references(pal_secrets.configuration_sources())
+
+    assert list(references) == (expected if expected is not None else [("block", GEMINI), ("block", "op://v/extra/f")])
+
+
+def test_codex_home_selects_the_codex_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    assert pal_secrets.codex_config_path() == tmp_path / "home" / ".codex" / "config.toml"
+
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "elsewhere"))
+    assert pal_secrets.codex_config_path() == tmp_path / "elsewhere" / "config.toml"
+    assert pal_secrets.client_config_paths()[-1] == tmp_path / "elsewhere" / "config.toml"
+
+
+def test_a_missing_codex_config_is_harmless(clients, capsys):
+    (clients / ".env").write_text(f"K=op://v/i/f\nPAL_OP_ACCOUNT={ACCOUNT}\n")
+
+    config = pal_secrets.read_client_config(pal_secrets.codex_config_path())
+    views = pal_secrets.configuration_sources()
+
+    assert config.found is False and config.problem is None
+    assert [view.name for view in views] == [".env"]
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'[mcp_servers.pal.env\nGEMINI_API_KEY = "{GEMINI}"\nOPENAI_API_KEY = "sk-plain-secret"\n',
+        f'[mcp_servers.pal.env]\n"{GEMINI}" = 1\n"{GEMINI}" = 2\n',
+        f'[mcp_servers.pal.env]\nGEMINI_API_KEY = "{GEMINI}\n',
+    ],
+    ids=["unclosed-table", "duplicate-key", "unclosed-string"],
+)
+def test_a_malformed_codex_config_gives_a_short_message_without_references(clients, capsys, text):
+    path = pal_secrets.codex_config_path()
+    path.write_text(text)
+    _write_claude(clients, {"OPENAI_API_KEY": "op://Work/openai/credential", "PAL_OP_ACCOUNT": ACCOUNT})
+
+    references, _ = pal_secrets.collect_references(pal_secrets.configuration_sources())
+
+    error = capsys.readouterr().err
+    assert f"cannot read the Codex configuration {path}: not valid TOML" in error
+    assert "line" in error
+    assert "op://" not in error and "sk-plain-secret" not in error
+    assert len(error.splitlines()) == 1
+    # The other sources still work.
+    assert list(references) == [(ACCOUNT, "op://Work/openai/credential")]
+
+
+def test_without_a_toml_parser_the_codex_config_is_skipped(clients, monkeypatch):
+    _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+
+    def no_parser(text):
+        raise ImportError("No module named 'tomli'")
+
+    monkeypatch.setattr(pal_secrets, "_load_toml", no_parser)
+
+    config = pal_secrets.read_client_config(pal_secrets.codex_config_path())
+
+    assert config.blocks == [] and "tomli" in config.problem
+
+
+def test_status_names_the_codex_source(clients, keychain, monkeypatch, capsys):
+    monkeypatch.setattr(pal_secrets, "_agent_loaded", lambda label: False)
+    codex = _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+
+    assert pal_secrets.main(["status"]) == 0
+
+    out = capsys.readouterr().out
+    assert f"  Codex: {codex} (1 pal server)" in out
+    assert f"  Claude Code: {clients / '.claude.json'} (not found)" in out
+    assert f"  [not cached] {ACCOUNT} {GEMINI}  (Codex config.toml (pal #1) GEMINI_API_KEY)" in out
+
+
+def test_status_reports_a_malformed_codex_config_on_its_source_line(clients, keychain, monkeypatch, capsys):
+    monkeypatch.setattr(pal_secrets, "_agent_loaded", lambda label: False)
+    codex = pal_secrets.codex_config_path()
+    codex.write_text(f'[mcp_servers.pal.env\nGEMINI_API_KEY = "{GEMINI}"\n')
+    _write_claude(clients, {"OPENAI_API_KEY": "op://Work/openai/credential", "PAL_OP_ACCOUNT": ACCOUNT})
+
+    assert pal_secrets.main(["status"]) == 0
+
+    captured = capsys.readouterr()
+    assert f"  Codex: {codex} (cannot read: not valid TOML: " in captured.out
+    assert GEMINI not in captured.out + captured.err
+    assert (
+        f"  [not cached] {ACCOUNT} op://Work/openai/credential  (.claude.json (pal #1) OPENAI_API_KEY)" in captured.out
+    )
+
+
+def test_refresh_caches_a_codex_only_reference(clients, keychain, monkeypatch):
+    _write_codex(clients, {"GEMINI_API_KEY": GEMINI, "PAL_OP_ACCOUNT": ACCOUNT})
+    monkeypatch.setattr(pal_secrets, "find_op", lambda: "op")
+    read = MagicMock(return_value={GEMINI: "s3cret"})
+    monkeypatch.setattr(pal_secrets, "read_secrets", read)
+
+    assert pal_secrets.main(["refresh"]) == 0
+
+    assert read.call_args.args[:3] == ([GEMINI], "op", ACCOUNT)
+    assert cache.read_state(CDHASH).entries == ((ACCOUNT, GEMINI),)
+
+
+def test_the_launch_agents_keep_codex_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    assert pal_secrets._agent_environment("/bin") == {"PATH": "/bin"}
+
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
+    assert pal_secrets._agent_environment("/bin") == {"PATH": "/bin", "CODEX_HOME": str(tmp_path / "codex")}
 
 
 def test_the_account_is_required(monkeypatch):
