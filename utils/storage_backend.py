@@ -199,10 +199,12 @@ class SQLiteStorage:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         with self.atomic():
+            # The large value column is last: SQLite then reads size, expires_at and updated_at without the
+            # overflow pages of the value, so the size cap does not read the whole file
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS threads ("
-                "key TEXT PRIMARY KEY, value TEXT NOT NULL, size INTEGER NOT NULL, "
-                "expires_at REAL NOT NULL, updated_at REAL NOT NULL)"
+                "key TEXT PRIMARY KEY, size INTEGER NOT NULL, expires_at REAL NOT NULL, "
+                "updated_at REAL NOT NULL, value TEXT NOT NULL)"
             )
             self._conn.execute("CREATE INDEX IF NOT EXISTS threads_expires_at ON threads (expires_at)")
             self._remove_expired()
@@ -242,8 +244,8 @@ class SQLiteStorage:
         now = time.time()
         with self.atomic():
             self._conn.execute(
-                "INSERT OR REPLACE INTO threads (key, value, size, expires_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (key, value, len(value.encode("utf-8")), now + ttl_seconds, now),
+                "INSERT OR REPLACE INTO threads (key, size, expires_at, updated_at, value) VALUES (?, ?, ?, ?, ?)",
+                (key, len(value.encode("utf-8")), now + ttl_seconds, now, value),
             )
             self._remove_expired()
             self._apply_size_cap(keep=key)
@@ -284,10 +286,6 @@ class SQLiteStorage:
         """Close the database connection."""
         with self._lock:
             self._conn.close()
-
-    def shutdown(self) -> None:
-        """Same as close, for the interface of InMemoryStorage."""
-        self.close()
 
 
 StorageBackend = Union[InMemoryStorage, SQLiteStorage]

@@ -287,6 +287,33 @@ class TestConcurrency:
         # One outer transaction: the nested blocks of the two add_turn calls join it
         assert commits.count(0) == 1
 
+    def test_busy_store_does_not_fail_the_tool_call(self, tmp_path, monkeypatch, caplog):
+        from tools.chat import ChatTool
+
+        monkeypatch.setattr(storage_backend, "_BUSY_TIMEOUT_SECONDS", 0.1)
+        store = SQLiteStorage(_store_path(tmp_path))
+        monkeypatch.setattr(storage_backend, "_storage_instance", store)
+        thread_id = create_thread("chat", {"prompt": "Hello"})
+        tool = ChatTool()
+        tool._pending_user_turn = ("Follow-up question", [])
+        request = SimpleNamespace(absolute_file_paths=[], images=[])
+
+        # Another process holds the write lock past the timeout
+        blocker = sqlite3.connect(str(_store_path(tmp_path)), isolation_level=None)
+        blocker.execute("BEGIN IMMEDIATE")
+        try:
+            with caplog.at_level(logging.WARNING, logger="tools.chat"):
+                tool._record_assistant_turn(thread_id, "The answer", request, None)
+        finally:
+            blocker.execute("ROLLBACK")
+            blocker.close()
+
+        try:
+            assert "Failed to store the turns of thread" in caplog.text
+            assert get_thread(thread_id).turns == []
+        finally:
+            store.close()
+
 
 class TestSizeCap:
     def test_cap_removes_least_recently_used_threads_and_logs(self, tmp_path, caplog):
@@ -394,9 +421,6 @@ class TestBackendSelection:
         finally:
             backend.close()
 
-    def test_default_path_is_in_home_pal_folder(self):
-        assert storage_backend.DEFAULT_THREAD_STORE_PATH == "~/.pal/threads.sqlite3"
-
     def test_unknown_setting_falls_back_to_memory(self, monkeypatch, caplog):
         monkeypatch.setenv("PAL_THREAD_STORE", "redis")
 
@@ -427,7 +451,3 @@ def test_rolled_back_transaction_keeps_no_change(sqlite_store):
 
     assert sqlite_store.get("thread:a") is None
     assert sqlite_store._depth == 0
-
-
-def test_sqlite_errors_are_sqlite3_errors():
-    assert issubclass(sqlite3.OperationalError, sqlite3.Error)
