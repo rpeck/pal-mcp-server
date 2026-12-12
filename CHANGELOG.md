@@ -222,6 +222,9 @@
     path. The CLI does not run.
   - A follow-up that leaves out `cli_name`, `role` or `absolute_file_paths` takes them from the first call of the
     thread, as on the server path.
+- `thinking_mode: max` on Gemini 4 Neon or Hydrogen no longer sends a thinking budget of 65536, which the Gemini API
+  rejects with HTTP 400 (#47). Their `max_thinking_tokens` is 65535, and the Gemini provider never sends a budget above
+  65535. With a current `google-genai`, these models send a thinking level, so this affects the budget path only.
 
 ### Documentation
 
