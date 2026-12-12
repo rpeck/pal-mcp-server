@@ -70,6 +70,17 @@
   1M context) and `mistral-small-2603` (Mistral Small 4, 256K context; checked against the API's model list). `mistral-large-latest` and `mistral-small-latest`
   stay as aliases. Their scores and AA values now match the OpenRouter entries for the same models: Large 15
   (was an estimate of 10) and Small 5 (was 9).
+- `pal-secrets` finds the PAL server in the Codex configuration (#62): `$CODEX_HOME/config.toml`, else
+  `~/.codex/config.toml`, with its `[mcp_servers.pal.env]` table. A reference that only Codex uses is now cached, and
+  the same `.env`, `PAL_MCP_FORCE_ENV_OVERRIDE`, per-variable account and `PAL_OP_CACHE_REFERENCES` rules apply.
+  - `status` lists the sources (`.env`, Claude Code, Claude Desktop, Codex) and names the source of each reference.
+    The same account and reference from two clients appear once.
+  - A missing Codex file is not an error. A file that does not parse gives one short warning that names the file
+    and quotes no text from it; the other sources still work.
+  - `init` writes `CODEX_HOME` into the LaunchAgents, so the refresh job reads the same file. Run `init` again
+    after a change of `CODEX_HOME`.
+  - Python 3.10 needs the new `tomli` dependency (`./run-server.sh` installs it); Python 3.11 and later use
+    `tomllib`.
 
 ### Bug Fixes
 
