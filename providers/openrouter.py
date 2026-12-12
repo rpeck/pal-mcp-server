@@ -77,6 +77,14 @@ class OpenRouterProvider(OpenAICompatibleProvider):
         if capabilities:
             return capabilities
 
+        # Never send a local, LAN or private endpoint model, or a Tinker checkpoint path, to the hosted
+        # catch-all below: refuse names that start with a configured endpoint name, and checkpoint syntax.
+        from .registries.endpoints import is_endpoint_model_name
+
+        if ";" in canonical_name or "tinker://" in canonical_name or is_endpoint_model_name(canonical_name):
+            logging.debug("OpenRouter refuses '%s': it names an endpoint profile or a checkpoint", canonical_name)
+            return None
+
         base_identifier = canonical_name.split(":", 1)[0]
         if "/" in base_identifier:
             logging.debug(

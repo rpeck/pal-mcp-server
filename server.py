@@ -547,6 +547,7 @@ def configure_providers():
     from providers.nvidia import NvidiaModelProvider
     from providers.perplexity import PerplexityModelProvider
     from providers.qwen import QwenModelProvider
+    from providers.tinker import TinkerModelProvider
     from providers.zai import ZaiModelProvider
 
     native_oai_vendors = [
@@ -558,6 +559,7 @@ def configure_providers():
         ("MISTRAL_API_KEY", "Mistral", ProviderType.MISTRAL, MistralModelProvider),
         ("NVIDIA_API_KEY", "NVIDIA (Nemotron)", ProviderType.NVIDIA, NvidiaModelProvider),
         ("PERPLEXITY_API_KEY", "Perplexity", ProviderType.PERPLEXITY, PerplexityModelProvider),
+        ("TINKER_API_KEY", "Thinking Machines (Tinker)", ProviderType.TINKER, TinkerModelProvider),
     ]
     present_native_vendors = []
     for env_var, label, ptype, provider_cls in native_oai_vendors:
@@ -599,6 +601,28 @@ def configure_providers():
             has_native_apis = True
             logger.info("CHATGPT_ENABLED=true - ChatGPT-plan models available through the Codex CLI")
             logger.info("ChatGPT call timeouts: %s", timeout_summary())
+
+    # Endpoint profiles: named local, LAN and cloud model servers (opt-in with ENDPOINTS_CONFIG_PATH). An invalid
+    # file disables them with an error that names the endpoint and field; it never stops the other providers.
+    endpoints_enabled = False
+    if get_env("ENDPOINTS_CONFIG_PATH"):
+        try:
+            from providers.registries.endpoints import EndpointProfileRegistry
+
+            endpoint_registry = EndpointProfileRegistry()
+            if endpoint_registry.model_map:
+                endpoints_enabled = True
+                valid_providers.append("Endpoint profiles")
+                has_native_apis = True
+                logger.info(
+                    "ENDPOINTS_CONFIG_PATH set - %d endpoints with %d models available",
+                    len(endpoint_registry.endpoints),
+                    len(endpoint_registry.model_map),
+                )
+            else:
+                logger.warning("ENDPOINTS_CONFIG_PATH is set but its file lists no models - endpoint profiles disabled")
+        except ValueError as exc:
+            logger.error("Endpoint profiles disabled: %s", exc)
 
     # Check for OpenRouter API key
     openrouter_key = get_env("OPENROUTER_API_KEY")
@@ -663,6 +687,12 @@ def configure_providers():
             ModelProviderRegistry.register_provider(ProviderType.DIAL, DIALModelProvider)
             registered_providers.append(ProviderType.DIAL.value)
             logger.debug(f"Registered provider: {ProviderType.DIAL.value}")
+        if endpoints_enabled:
+            from providers.endpoints import EndpointProfilesProvider
+
+            ModelProviderRegistry.register_provider(ProviderType.ENDPOINTS, EndpointProfilesProvider)
+            registered_providers.append(ProviderType.ENDPOINTS.value)
+            logger.debug(f"Registered provider: {ProviderType.ENDPOINTS.value}")
         if chatgpt_enabled:
             from providers.chatgpt import ChatGPTModelProvider
 

@@ -15,6 +15,15 @@ from .shared import ModelCapabilities, ModelResponse, ProviderType
 logger = logging.getLogger(__name__)
 
 
+class NonRetryableProviderError(RuntimeError):
+    """A model call failed in a way that another attempt cannot fix.
+
+    Examples: a stream that stopped after the model produced output (a new attempt would repeat the whole
+    generation), or an answer that is empty because the reasoning used the whole output budget. The retry
+    loop raises it at once, whatever words its message contains.
+    """
+
+
 class ModelProvider(ABC):
     """Abstract base class for all model backends in the MCP server.
 
@@ -225,6 +234,9 @@ class ModelProvider(ABC):
         The default implementation only retries obvious transient failures such
         as timeouts or 5xx responses detected via string inspection.
         """
+
+        if isinstance(error, NonRetryableProviderError):
+            return False
 
         error_str = str(error).lower()
 

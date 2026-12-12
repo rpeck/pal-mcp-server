@@ -74,6 +74,12 @@ Consult the JSON file for the full list, aliases, and capability flags. Add new 
 
 View the baseline OpenRouter catalogue in [`conf/openrouter_models.json`](conf/openrouter_models.json) and populate [`conf/custom_models.json`](conf/custom_models.json) with your local models.
 
+- **A tag stays on the wire.** A name such as `qwen4:35b-a3b-q8_0` goes to the server exactly as written. If only
+  the untagged name (`qwen4`) is in `conf/custom_models.json`, PAL uses that entry's limits for the tagged name.
+  Before 2026-12, PAL sent the untagged name, so the server could load another build.
+- **More than one server, a LAN server, or a cloud endpoint:** use [endpoint profiles](endpoint_profiles.md).
+  `CUSTOM_API_URL` reaches one server only.
+
 Native catalogues (`conf/openai_models.json`, `conf/gemini_models.json`, `conf/xai_models.json`, `conf/dial_models.json`) follow the same schema. Updating those files lets you:
 
 - Expose new aliases (e.g., map `enterprise-pro` to `gpt-5.2-pro`)

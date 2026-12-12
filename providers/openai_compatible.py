@@ -3,6 +3,7 @@
 import copy
 import ipaddress
 import logging
+import re
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -11,13 +12,40 @@ from openai import OpenAI
 from utils.env import get_env
 from utils.image_utils import validate_image
 
-from .base import ModelProvider
+from .base import ModelProvider, NonRetryableProviderError
 from .shared import (
     ModelCapabilities,
     ModelResponse,
     ProviderType,
 )
-from .shared.effort import resolve_reasoning_effort
+from .shared.effort import apply_reasoning_effort, resolve_reasoning_effort
+
+# A leading <think>...</think> block: some local servers return the reasoning inside the answer text.
+_INLINE_THINK_RE = re.compile(r"^\s*<think>(.*?)</think>\s*", re.DOTALL)
+
+
+def split_inline_thinking(content, reasoning: str) -> tuple[Optional[str], str]:
+    """Move a leading <think>...</think> block of ``content`` into the reasoning. Returns (answer, reasoning)."""
+    if isinstance(content, str):
+        match = _INLINE_THINK_RE.match(content)
+        if match:
+            inline = match.group(1).strip()
+            reasoning = f"{reasoning}\n{inline}".strip() if reasoning else inline
+            content = content[match.end() :]
+    return content, reasoning
+
+
+def raise_if_no_answer(
+    content, reasoning: str, finish_reason, model_name: str, max_output_tokens: Optional[int]
+) -> None:
+    """Raise NonRetryableProviderError when the output limit stopped the model before it wrote any answer."""
+    if finish_reason == "length" and not (content or "").strip():
+        budget = f"max_output_tokens={max_output_tokens}" if max_output_tokens else "the server's output limit"
+        raise NonRetryableProviderError(
+            f"{model_name} stopped at {budget} before it wrote an answer "
+            f"(finish_reason=length; {len(reasoning or '')} characters of reasoning). "
+            "Give a larger max_output_tokens, or a lower thinking_mode."
+        )
 
 
 class OpenAICompatibleProvider(ModelProvider):
@@ -31,6 +59,10 @@ class OpenAICompatibleProvider(ModelProvider):
 
     DEFAULT_HEADERS = {}
     FRIENDLY_NAME = "OpenAI Compatible"
+
+    # Move a leading <think>...</think> block out of the answer (servers without a reasoning parser put the
+    # reasoning there). Off by default, so the output of the existing routes does not change.
+    SEPARATE_INLINE_THINKING = False
 
     def __init__(self, api_key: str, base_url: str = None, **kwargs):
         """Initialize the provider with API key and optional base URL.
@@ -275,12 +307,15 @@ class OpenAICompatibleProvider(ModelProvider):
                 # Create httpx client with minimal config to avoid proxy conflicts
                 # Note: proxies parameter was removed in httpx 0.28.0
                 # Check for test transport injection
+                auth = self._httpx_auth()
+                auth_kwargs = {"auth": auth} if auth is not None else {}
                 if hasattr(self, "_test_transport"):
                     # Use custom transport for testing (HTTP recording/replay)
                     http_client = httpx.Client(
                         transport=self._test_transport,
                         timeout=timeout_config,
                         follow_redirects=True,
+                        **auth_kwargs,
                     )
                 else:
                     # Normal production client.
@@ -290,6 +325,7 @@ class OpenAICompatibleProvider(ModelProvider):
                         transport=httpx.HTTPTransport(),
                         timeout=timeout_config,
                         follow_redirects=True,
+                        **auth_kwargs,
                     )
 
                 # Keep client initialization minimal to avoid proxy parameter conflicts
@@ -300,6 +336,10 @@ class OpenAICompatibleProvider(ModelProvider):
 
                 if self.base_url:
                     client_kwargs["base_url"] = self.base_url
+
+                sdk_retries = self._sdk_max_retries()
+                if sdk_retries is not None:
+                    client_kwargs["max_retries"] = sdk_retries
 
                 if self.organization:
                     client_kwargs["organization"] = self.organization
@@ -335,6 +375,26 @@ class OpenAICompatibleProvider(ModelProvider):
                     raise
 
         return self._client
+
+    def _httpx_auth(self):
+        """Return an ``httpx.Auth`` that sets the credential on each request, or None (the default).
+
+        A provider whose endpoint takes a key in another header, or a token that expires, returns one here;
+        it runs after the OpenAI SDK sets its own Authorization header, so it can replace or remove it.
+        """
+        return None
+
+    def _max_attempts(self) -> int:
+        """Return how many times one Chat Completions request is tried (retryable errors only)."""
+        return 4
+
+    def _sdk_max_retries(self) -> Optional[int]:
+        """Return the OpenAI SDK's own retry count, or None to keep the SDK default (2 retries per attempt).
+
+        A provider that must bound its failure time sets 0, so that §§_max_attempts§§ is the exact number of
+        HTTP requests.
+        """
+        return None
 
     def _sanitize_for_logging(self, params: dict) -> dict:
         """Sanitize sensitive data from parameters before logging.
@@ -631,7 +691,8 @@ class OpenAICompatibleProvider(ModelProvider):
         # effort_levels. OpenAI and OpenRouter both accept the top-level reasoning_effort field.
         reasoning_effort = resolve_reasoning_effort(kwargs.get("thinking_mode"), capabilities)
         if reasoning_effort is not None:
-            completion_params["reasoning_effort"] = reasoning_effort
+            # The route's capabilities say which field carries the effort and how the API spells the level.
+            apply_reasoning_effort(completion_params, reasoning_effort, capabilities)
 
         # Provider hook: inject sealed, provider-specific request-body params (e.g. the OpenRouter Fusion
         # panel). This runs AFTER the caller-kwargs whitelist above, so only trusted, provider-derived
@@ -661,16 +722,36 @@ class OpenAICompatibleProvider(ModelProvider):
             )
 
         # Retry logic with progressive delays
-        max_retries = 4  # Total of 4 attempts
+        max_retries = self._max_attempts()  # 4 attempts unless the provider sets another number
         retry_delays = [1, 3, 5, 8]  # Progressive delays: 1s, 3s, 5s, 8s
         attempt_counter = {"value": 0}
 
+        stream = self._should_stream(resolved_model, capabilities)
+
         def _attempt() -> ModelResponse:
             attempt_counter["value"] += 1
+            if stream:
+                return self._stream_chat_completion(
+                    completion_params, resolved_model, reasoning_effort, max_output_tokens
+                )
+
             response = self.client.chat.completions.create(**completion_params)
 
-            content = response.choices[0].message.content
+            message = response.choices[0].message
+            finish_reason = response.choices[0].finish_reason
+            content, reasoning = self._split_answer(message.content, self._reasoning_text(message), resolved_model)
+            self._check_answer(content, reasoning, finish_reason, resolved_model, max_output_tokens)
             usage = self._extract_usage(response)
+
+            metadata = {
+                "finish_reason": finish_reason,
+                "model": response.model,
+                "id": response.id,
+                "created": response.created,
+                "reasoning_effort": reasoning_effort,
+            }
+            if reasoning:
+                metadata["reasoning_chars"] = len(reasoning)
 
             return ModelResponse(
                 content=content,
@@ -678,13 +759,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 model_name=resolved_model,
                 friendly_name=self.FRIENDLY_NAME,
                 provider=self.get_provider_type(),
-                metadata={
-                    "finish_reason": response.choices[0].finish_reason,
-                    "model": response.model,
-                    "id": response.id,
-                    "created": response.created,
-                    "reasoning_effort": reasoning_effort,
-                },
+                metadata=metadata,
             )
 
         try:
@@ -729,6 +804,157 @@ class OpenAICompatibleProvider(ModelProvider):
             # For proxy providers, we might not have accurate capabilities
             # Log warning but don't fail
             logging.warning(f"Parameter validation limited for {model_name}: {e}")
+
+    # ------------------------------------------------------------------
+    # Answer, reasoning and streaming helpers
+    # ------------------------------------------------------------------
+    def _should_stream(self, resolved_model: str, capabilities: Optional[ModelCapabilities]) -> bool:
+        """Return True to request a streamed answer. PAL still returns one complete answer.
+
+        A stream lets a slow model server send tokens as it makes them, so the read timeout limits the
+        silence between two chunks instead of the whole generation, and a dropped connection is seen at
+        once. Off by default; the endpoint-profile provider turns it on per endpoint.
+        """
+        return False
+
+    @staticmethod
+    def _reasoning_text(message) -> str:
+        """Return the reasoning that a message or stream delta carries outside its answer text, if any.
+
+        Servers name the field differently: ``reasoning_content`` (DashScope, llama.cpp, LM Studio, vLLM) or
+        ``reasoning`` (Ollama, OpenRouter).
+        """
+        if message is None:
+            return ""
+        for field_name in ("reasoning_content", "reasoning"):
+            value = getattr(message, field_name, None)
+            if isinstance(value, str) and value:
+                return value
+        return ""
+
+    def _split_answer(self, content, reasoning: str, model_name: Optional[str] = None) -> tuple[Optional[str], str]:
+        """Return (answer, reasoning). Moves a leading <think> block out of the answer when enabled."""
+        if self.SEPARATE_INLINE_THINKING:
+            return split_inline_thinking(content, reasoning)
+        return content, reasoning
+
+    def _check_answer(
+        self,
+        content,
+        reasoning: str,
+        finish_reason,
+        resolved_model: str,
+        max_output_tokens: Optional[int],
+    ) -> None:
+        """Raise a clear error when the output limit stopped the model before it wrote any answer.
+
+        Without this check the caller gets an empty answer and no reason. A new attempt cannot help: the same
+        request uses the same budget, so the error is not retried.
+        """
+        raise_if_no_answer(content, reasoning, finish_reason, resolved_model, max_output_tokens)
+
+    def _stream_chat_completion(
+        self,
+        completion_params: dict,
+        resolved_model: str,
+        reasoning_effort: Optional[str],
+        max_output_tokens: Optional[int],
+    ) -> ModelResponse:
+        """Request a streamed Chat Completion and join the chunks into one ModelResponse.
+
+        Raises:
+            NonRetryableProviderError: the stream stopped after the first chunk (a dropped connection or a
+                stall longer than the read timeout), or ended without a finish reason. A retry would run the
+                whole generation again, so the caller decides.
+            ModelCallCancelled: the client canceled the tool call; the stream is closed.
+        """
+        from utils.model_calls import ModelCallCancelled, raise_if_cancelled
+
+        params = dict(completion_params)
+        params["stream"] = True
+        if self._stream_usage_supported():
+            params.setdefault("stream_options", {"include_usage": True})
+
+        content_parts: list[str] = []
+        reasoning_parts: list[str] = []
+        finish_reason = None
+        usage: dict = {}
+        response_model = None
+        response_id = None
+        created = None
+        chunks = 0
+
+        stream = self.client.chat.completions.create(**params)
+        try:
+            for chunk in stream:
+                raise_if_cancelled()
+                chunks += 1
+                response_model = response_model or getattr(chunk, "model", None)
+                response_id = response_id or getattr(chunk, "id", None)
+                created = created or getattr(chunk, "created", None)
+                if getattr(chunk, "usage", None):
+                    usage = self._extract_usage(chunk)
+                for choice in getattr(chunk, "choices", None) or []:
+                    delta = getattr(choice, "delta", None)
+                    if delta is not None:
+                        text = getattr(delta, "content", None)
+                        if isinstance(text, str) and text:
+                            content_parts.append(text)
+                        reasoning_piece = self._reasoning_text(delta)
+                        if reasoning_piece:
+                            reasoning_parts.append(reasoning_piece)
+                    if getattr(choice, "finish_reason", None):
+                        finish_reason = choice.finish_reason
+        except ModelCallCancelled:
+            raise
+        except Exception as exc:
+            if chunks:
+                raise NonRetryableProviderError(
+                    f"The stream from {self.FRIENDLY_NAME} for {resolved_model} stopped after {chunks} chunks "
+                    f"({type(exc).__name__}: {exc}). The partial answer was dropped."
+                ) from exc
+            raise
+        finally:
+            close = getattr(stream, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001 - closing a broken stream must not hide the real error
+                    pass
+
+        if finish_reason is None:
+            raise NonRetryableProviderError(
+                f"The stream from {self.FRIENDLY_NAME} for {resolved_model} ended after {chunks} chunks "
+                "without a finish reason. The server closed it early; the partial answer was dropped."
+            )
+
+        content, reasoning = self._split_answer("".join(content_parts), "".join(reasoning_parts), resolved_model)
+        self._check_answer(content, reasoning, finish_reason, resolved_model, max_output_tokens)
+
+        metadata = {
+            "finish_reason": finish_reason,
+            "model": response_model,
+            "id": response_id,
+            "created": created,
+            "reasoning_effort": reasoning_effort,
+            "streamed": True,
+            "stream_chunks": chunks,
+        }
+        if reasoning:
+            metadata["reasoning_chars"] = len(reasoning)
+
+        return ModelResponse(
+            content=content,
+            usage=usage,
+            model_name=resolved_model,
+            friendly_name=self.FRIENDLY_NAME,
+            provider=self.get_provider_type(),
+            metadata=metadata,
+        )
+
+    def _stream_usage_supported(self) -> bool:
+        """Return True to ask the server for token usage in the last chunk (stream_options.include_usage)."""
+        return True
 
     def _max_output_tokens_param(self, capabilities: Optional[ModelCapabilities]) -> str:
         """Return the Chat Completions field for the output-token cap. Most OpenAI-compatible APIs use max_tokens."""
@@ -797,6 +1023,9 @@ class OpenAICompatibleProvider(ModelProvider):
         Returns:
             True if error should be retried, False otherwise
         """
+        if isinstance(error, NonRetryableProviderError):
+            return False
+
         error_str = str(error).lower()
 
         # Check for 429 errors first - these need special handling

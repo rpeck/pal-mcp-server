@@ -27,6 +27,7 @@ NATIVE_VENDORS = [
     (ProviderType.MISTRAL, "MISTRAL_API_KEY", "mistral_models.json"),
     (ProviderType.NVIDIA, "NVIDIA_API_KEY", "nvidia_models.json"),
     (ProviderType.PERPLEXITY, "PERPLEXITY_API_KEY", "perplexity_models.json"),
+    (ProviderType.TINKER, "TINKER_API_KEY", "tinker_models.json"),
 ]
 
 # Native model -> OpenRouter mirror model whose intelligence_score must stay identical (score pinning).
@@ -59,6 +60,11 @@ SCORE_PINS = [
     ("zai_models.json", "glm-5.3-flash", "z-ai/glm-5.3-flash"),
     ("gemini_models.json", "gemini-4-neon", "google/gemini-4-neon"),
     ("gemini_models.json", "gemini-4-hydrogen", "google/gemini-4-hydrogen"),
+    ("qwen_models.json", "qwen4-max", "qwen/qwen4-max"),
+    ("qwen_models.json", "qwen4-35b-a3b", "qwen/qwen4-35b-a3b"),
+    ("tinker_models.json", "thinkingmachines/Inkling-2-Small:peft:262144:serving", "thinkingmachines/inkling-2-small"),
+    ("tinker_models.json", "thinkingmachines/Inkling-2-Mini:peft:262144:serving", "thinkingmachines/inkling-2-mini"),
+    ("tinker_models.json", "Qwen/Qwen4-35B-A3B:peft:262144:serving", "qwen/qwen4-35b-a3b"),
 ]
 
 
@@ -209,6 +215,7 @@ def test_dormant_without_key(ptype, env_var, conf, monkeypatch):
         ProviderType.MISTRAL: "providers.mistral",
         ProviderType.NVIDIA: "providers.nvidia",
         ProviderType.PERPLEXITY: "providers.perplexity",
+        ProviderType.TINKER: "providers.tinker",
     }[ptype]
     cls = next(v for k, v in vars(import_module(module_name)).items() if k.endswith("ModelProvider"))
     ModelProviderRegistry.register_provider(ptype, cls)

@@ -1,0 +1,88 @@
+{
+  "_README": {
+    "description": "Thinking Machines Tinker serving (native provider, TINKER_API_KEY). OpenAI-compatible base URL https://serving.thinkingmachines.dev/prod/oai/api/v1 (TINKER_BASE_URL overrides it).",
+    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index v5.0.2 (leaderboard and model pages read 2026-12-11).",
+    "usage": "model_name is the exact Tinker serving ID from https://tinker-docs.thinkingmachines.ai/tinker/serverless.json (read 2026-12-11). The ID encodes the context tier; 262144 is the only tier listed. Serving supports reasoning effort, tool calls and base64 images (Inkling 2 only); it ignores a JSON schema (no structured output). Inkling and Inkling Small are not on Tinker serving: use their OpenRouter routes. A saved LoRA fine-tune is an extra entry with serving_id (the base serving ID) and checkpoint_env (the variable that holds its tinker:// path); see docs/model_routes.md.",
+    "effort_levels": "From the Tinker serving Features page (read 2026-12-11): Inkling 2 accepts none, minimal, low, medium, high, xhigh, max (xhigh and max are the same level; none does not turn reasoning off). Qwen4-35B-A3B accepts low, high, xhigh. A level that a model does not accept returns HTTP 400. The entries declare no effort_levels yet: a route declares them only after a live call confirms them (no Tinker key on the test machine), so PAL sends no effort and the server default (high) applies."
+  },
+  "models": [
+    {
+      "model_name": "thinkingmachines/Inkling-2-Small:peft:262144:serving",
+      "friendly_name": "Inkling 2 Small (Tinker)",
+      "aliases": [
+        "inkling-2-small",
+        "inkling-2",
+        "tinker-inkling-2-small"
+      ],
+      "intelligence_score": 16,
+      "aa_index": 31,
+      "aa_index_by_effort": {
+        "default": 31
+      },
+      "description": "Thinking Machines Inkling 2 Small on Tinker serving - 594B MoE (17B active), text and image input, agentic coding. AA Intelligence Index v5.0.2 31 (one row, read 2026-12-11). Tinker serves it with a 256K context; Tinker publishes no output limit, so PAL caps a request at 64K. $0.30/$1.00 per M (cached input $0.03). Apache-2.0 weights: thinkingmachines/Inkling-2-Small (also MXFP8). Not live-tested (no Tinker key). Documented effort levels (Tinker Features page): none, minimal, low, medium, high, xhigh, max; PAL sends none until a live call confirms them.",
+      "context_window": 262144,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": false,
+      "supports_images": true,
+      "max_image_size_mb": 20,
+      "supports_temperature": true,
+      "input_price_per_m": 0.3,
+      "output_price_per_m": 1
+    },
+    {
+      "model_name": "thinkingmachines/Inkling-2-Mini:peft:262144:serving",
+      "friendly_name": "Inkling 2 Mini (Tinker)",
+      "aliases": [
+        "inkling-2-mini",
+        "tinker-inkling-2-mini"
+      ],
+      "intelligence_score": 12,
+      "aa_index": 20,
+      "aa_index_by_effort": {
+        "default": 20
+      },
+      "description": "Thinking Machines Inkling 2 Mini on Tinker serving - looped MoE transformer: 26.4B total, 3.4B active weights; its middle 12 of 24 layers run three times, so about 5.4B effective active parameters per token (model card). Text and image input. AA Intelligence Index v5.0.2 20 (one row, read 2026-12-11). 256K context on Tinker; no published output limit, PAL caps a request at 64K. The card warns of long reasoning loops: keep output limits. $0.15/$0.50 per M. Not live-tested (no Tinker key). Documented effort levels (Tinker Features page): none, minimal, low, medium, high, xhigh, max; PAL sends none until a live call confirms them.",
+      "context_window": 262144,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": false,
+      "supports_images": true,
+      "max_image_size_mb": 20,
+      "supports_temperature": true,
+      "input_price_per_m": 0.15,
+      "output_price_per_m": 0.5
+    },
+    {
+      "model_name": "Qwen/Qwen4-35B-A3B:peft:262144:serving",
+      "friendly_name": "Qwen4 35B A3B (Tinker)",
+      "aliases": [
+        "tinker-qwen4-35b-a3b"
+      ],
+      "intelligence_score": 13,
+      "aa_index": 23,
+      "aa_index_by_effort": {
+        "xhigh": 25
+      },
+      "description": "Alibaba Qwen4-35B-A3B on Tinker serving - text only on this route (Tinker accepts images for Inkling 2 only). AA Intelligence Index v5.0.2 lists only xhigh 25 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 23 (xhigh 25 minus the median xhigh-to-high gap of 2). 256K context on Tinker; PAL caps a request at 64K. $0.12/$0.96 per M. No bare alias: the bare qwen4-35b-a3b alias belongs to the Qwen and OpenRouter routes. Not live-tested (no Tinker key). Documented effort levels (Tinker Features page): low, high, xhigh; PAL sends none until a live call confirms them.",
+      "context_window": 262144,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": false,
+      "supports_images": false,
+      "max_image_size_mb": 0,
+      "supports_temperature": true,
+      "input_price_per_m": 0.12,
+      "output_price_per_m": 0.96
+    }
+  ]
+}

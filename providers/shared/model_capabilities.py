@@ -77,6 +77,16 @@ class ModelCapabilities:
     # provider sends the tool's thinking_mode as an explicit effort, clamped to these levels (see
     # providers/shared/effort.py). When empty, no effort parameter is sent.
     effort_levels: list[str] = field(default_factory=list)
+    # How the effort reaches the API on this route (see providers/shared/effort.py, apply_reasoning_effort):
+    # - effort_wire_values: PAL effort level -> the value the API expects, for an API that uses other names
+    #   (for example a server whose chat template calls "none" "off").
+    # - effort_param: the request field. "reasoning_effort" (the top-level field, the default), or a dotted
+    #   path inside extra_body such as "chat_template_kwargs.reasoning_effort". "" means: send no effort.
+    # - thinking_off_params: body fields sent INSTEAD of the effort when the level is "none" and the API turns
+    #   thinking off with another switch (DashScope: {"enable_thinking": false}).
+    effort_wire_values: dict[str, str] = field(default_factory=dict)
+    effort_param: str = "reasoning_effort"
+    thinking_off_params: dict = field(default_factory=dict)
     allow_code_generation: bool = (
         False  # Enables structured code generation in chat tool for substantial implementations
     )

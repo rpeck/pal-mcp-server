@@ -25,6 +25,7 @@ LIVE_VENDORS = [
     (ProviderType.MISTRAL, "MISTRAL_API_KEY", "providers.mistral", "mistral-small-2603"),
     (ProviderType.NVIDIA, "NVIDIA_API_KEY", "providers.nvidia", "nemotron-nano"),
     (ProviderType.PERPLEXITY, "PERPLEXITY_API_KEY", "providers.perplexity", "sonar"),
+    (ProviderType.TINKER, "TINKER_API_KEY", "providers.tinker", "inkling-2-mini"),
 ]
 
 
