@@ -156,7 +156,7 @@ def _load_toml(text: str) -> dict:
     # tomllib is in the standard library from Python 3.11. Python 3.10 uses the tomli package (requirements.txt).
     if sys.version_info >= (3, 11):
         import tomllib
-    else:  # pragma: no cover - the dev venv runs Python 3.11 or later
+    else:
         import tomli as tomllib
     return tomllib.loads(text)
 
