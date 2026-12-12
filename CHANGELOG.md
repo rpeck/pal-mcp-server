@@ -70,6 +70,9 @@
   1M context) and `mistral-small-2603` (Mistral Small 4, 256K context; checked against the API's model list). `mistral-large-latest` and `mistral-small-latest`
   stay as aliases. Their scores and AA values now match the OpenRouter entries for the same models: Large 15
   (was an estimate of 10) and Small 5 (was 9).
+
+### Bug Fixes
+
 - `pal-secrets` finds the PAL server in the Codex configuration (#62): `$CODEX_HOME/config.toml`, else
   `~/.codex/config.toml`, with its `[mcp_servers.pal.env]` table. A reference that only Codex uses is now cached, and
   the same `.env`, `PAL_MCP_FORCE_ENV_OVERRIDE`, per-variable account and `PAL_OP_CACHE_REFERENCES` rules apply.
@@ -81,9 +84,6 @@
     after a change of `CODEX_HOME`.
   - Python 3.10 needs the new `tomli` dependency (`./run-server.sh` installs it); Python 3.11 and later use
     `tomllib`.
-
-### Bug Fixes
-
 - Gemini auto mode (`DYNAMIC_MODEL_SELECTION`) ranks models with the same score by their AA Index value before the
   output limit, as the Anthropic and ChatGPT providers do. The 1-20 scale stops at 20 for AA 49 and higher, so
   before, Gemini 4 Hydrogen (AA 51) could rank above Gemini 4 Carbon (AA 60). Gemini 4 Neon stays the pick for
