@@ -13,13 +13,25 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from clink.constants import DEFAULT_STREAM_LIMIT
+from clink.constants import DEFAULT_STREAM_LIMIT, MAX_PROMPT_ARGUMENT_BYTES
 from clink.models import ResolvedCLIClient, ResolvedCLIRole
 from clink.parsers import BaseParser, ParsedCLIResponse, ParserError, get_parser
 from utils.env import OP_REFERENCE_PREFIX, get_env
 from utils.model_calls import kill_process_tree
 
 logger = logging.getLogger("clink.agent")
+
+
+def without_option(command: list[str], flags: tuple[str, ...]) -> list[str]:
+    """The command without each `<flag> <value>` and `--flag=<value>` of the given flags."""
+    kept: list[str] = []
+    items = iter(command)
+    for item in items:
+        if item in flags:
+            next(items, None)
+        elif not any(item.startswith(f"{flag}=") for flag in flags if flag.startswith("--")):
+            kept.append(item)
+    return kept
 
 
 @dataclass
@@ -59,6 +71,9 @@ class BaseCLIAgent:
     supports_resume = False
     # The values that a role's `sandbox` may take. Empty: the CLI has no role sandbox setting.
     sandbox_modes: tuple[str, ...] = ()
+    # The flag that takes the prompt as its value, at the end of the command (issue #51). None: the CLI reads the
+    # prompt on stdin.
+    prompt_flag: str | None = None
 
     def __init__(self, client: ResolvedCLIClient):
         self.client = client
@@ -97,6 +112,19 @@ class BaseCLIAgent:
         command[0] = resolved_executable
 
         sanitized_command = list(command)
+        stdin_text = prompt
+        if self.prompt_flag:
+            # The CLI takes the prompt as an argument. The metadata and the log show only its length.
+            prompt_bytes = len(prompt.encode("utf-8"))
+            if prompt_bytes > MAX_PROMPT_ARGUMENT_BYTES:
+                raise CLIAgentError(
+                    f"The prompt for CLI '{self.client.name}' has {prompt_bytes} bytes. The CLI takes the prompt as "
+                    f"an argument, which can hold at most {MAX_PROMPT_ARGUMENT_BYTES} bytes. Send a shorter prompt "
+                    "or start a new thread with less history."
+                )
+            command += [self.prompt_flag, prompt]
+            sanitized_command += [self.prompt_flag, f"<prompt: {len(prompt)} characters>"]
+            stdin_text = ""
 
         # The caller's folder wins over the client config's working_dir (issue #52)
         working_dir = working_dir or self.client.working_dir
@@ -121,7 +149,7 @@ class BaseCLIAgent:
             except KeyError as exc:  # pragma: no cover - defensive
                 raise CLIAgentError(f"Invalid output flag template '{flag_template}': missing placeholder {exc}")
             command_with_output_flag.extend(shlex.split(rendered_flag))
-            sanitized_command = list(command_with_output_flag)
+            sanitized_command.extend(shlex.split(rendered_flag))
 
         self._logger.debug("Executing CLI command: %s", " ".join(sanitized_command))
         if cwd:
@@ -143,7 +171,7 @@ class BaseCLIAgent:
 
         try:
             stdout_bytes, stderr_bytes = await asyncio.wait_for(
-                process.communicate(prompt.encode("utf-8")),
+                process.communicate(stdin_text.encode("utf-8")),
                 timeout=self.client.timeout_seconds,
             )
         except asyncio.CancelledError:

@@ -17,7 +17,7 @@ from tests.fake_clink_cli import FAKE_REPLY, install_fake_cli
 from tools.clink import CLinkTool
 from tools.shared.exceptions import ToolExecutionError
 
-CLI_NAMES = ["codex", "gemini", "claude"]
+CLI_NAMES = ["codex", "gemini", "claude", "agy"]
 
 
 @pytest.fixture

@@ -7,6 +7,8 @@ from pathlib import Path
 
 DEFAULT_TIMEOUT_SECONDS = 1800
 DEFAULT_STREAM_LIMIT = 10 * 1024 * 1024  # 10MB per stream
+# The largest prompt that a CLI takes as an argument (issue #51). Linux limits one argument to 128 KiB.
+MAX_PROMPT_ARGUMENT_BYTES = 128 * 1024 - 1
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BUILTIN_PROMPTS_DIR = PROJECT_ROOT / "systemprompts" / "clink"
@@ -44,5 +46,12 @@ INTERNAL_DEFAULTS: dict[str, CLIInternalDefaults] = {
         additional_args=["--print", "--output-format", "json"],
         default_role_prompt="systemprompts/clink/default.txt",
         runner="claude",
+    ),
+    # The agent adds `-p <prompt>` at the end of the command (issue #51)
+    "agy": CLIInternalDefaults(
+        parser="agy_json",
+        additional_args=["--output-format", "json"],
+        default_role_prompt="systemprompts/clink/default.txt",
+        runner="agy",
     ),
 }

@@ -6,7 +6,7 @@ from clink.models import ResolvedCLIClient, ResolvedCLIRole
 from clink.parsers.base import ParserError
 from clink.parsers.codex import jsonl_events
 
-from .base import AgentOutput, BaseCLIAgent
+from .base import AgentOutput, BaseCLIAgent, without_option
 
 MODEL_FLAGS = ("-m", "--model")
 EFFORT_KEY = "model_reasoning_effort"
@@ -14,18 +14,6 @@ BYPASS_FLAG = "--dangerously-bypass-approvals-and-sandbox"
 # `--yolo` is Codex's alias of the bypass flag
 BYPASS_FLAGS = (BYPASS_FLAG, "--yolo")
 SANDBOX_FLAGS = ("-s", "--sandbox")
-
-
-def _without_option(command: list[str], flags: tuple[str, ...]) -> list[str]:
-    """The command without each `<flag> <value>` and `--flag=<value>` of the given flags."""
-    kept: list[str] = []
-    items = iter(command)
-    for item in items:
-        if item in flags:
-            next(items, None)
-        elif not any(item.startswith(f"{flag}=") for flag in flags if flag.startswith("--")):
-            kept.append(item)
-    return kept
 
 
 class CodexAgent(BaseCLIAgent):
@@ -62,11 +50,11 @@ class CodexAgent(BaseCLIAgent):
           the most recent session can be another caller's.
         """
         if model:
-            command = _without_option(command, MODEL_FLAGS) + ["-m", model]
+            command = without_option(command, MODEL_FLAGS) + ["-m", model]
         if effort:
             command = command + ["-c", f'{EFFORT_KEY}="{effort}"']
         if role.sandbox:
-            command = [item for item in _without_option(command, SANDBOX_FLAGS) if item not in BYPASS_FLAGS]
+            command = [item for item in without_option(command, SANDBOX_FLAGS) if item not in BYPASS_FLAGS]
             command += [BYPASS_FLAG] if role.sandbox == "bypass" else ["-s", role.sandbox]
         if session_id:
             command = command + ["resume", session_id, "-"]
