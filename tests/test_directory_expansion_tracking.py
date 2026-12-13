@@ -8,7 +8,7 @@ continuations.
 """
 
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -129,7 +129,7 @@ def helper_function():
     ):
         """Test that conversation continuation works correctly with directory expansion"""
         # Setup mock Redis client with in-memory storage
-        mock_client = Mock()
+        mock_client = MagicMock()
         redis_storage = {}  # Simulate Redis storage
 
         def mock_get(key):
@@ -202,7 +202,7 @@ def helper_function():
     def test_get_conversation_embedded_files_with_expanded_files(self, mock_storage, tool, temp_directory_with_files):
         """Test that get_conversation_embedded_files returns expanded files"""
         # Setup mock Redis client with in-memory storage
-        mock_client = Mock()
+        mock_client = MagicMock()
         redis_storage = {}  # Simulate Redis storage
 
         def mock_get(key):
@@ -243,7 +243,7 @@ def helper_function():
     def test_file_filtering_with_mixed_files_and_directories(self, mock_storage, tool, temp_directory_with_files):
         """Test file filtering when request contains both individual files and directories"""
         # Setup mock Redis client with in-memory storage
-        mock_client = Mock()
+        mock_client = MagicMock()
         redis_storage = {}  # Simulate Redis storage
 
         def mock_get(key):

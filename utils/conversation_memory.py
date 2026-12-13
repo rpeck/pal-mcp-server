@@ -8,10 +8,12 @@ state in memory across independent request cycles.
 
 CRITICAL ARCHITECTURAL REQUIREMENT:
 This conversation memory system is designed for PERSISTENT MCP SERVER PROCESSES.
-It uses in-memory storage that persists only within a single Python process.
+By default it uses in-memory storage that persists only within a single Python process.
+With PAL_THREAD_STORE=sqlite, the threads live in a SQLite file that all PAL processes
+of the user share, so they survive a restart (issue #56, see utils/storage_backend.py).
 
-⚠️  IMPORTANT: This system will NOT work correctly if MCP tool calls are made
-    as separate subprocess invocations (each subprocess starts with empty memory).
+⚠️  IMPORTANT: With the default memory store, this system will NOT work correctly if MCP tool
+    calls are made as separate subprocess invocations (each subprocess starts with empty memory).
 
     WORKING SCENARIO: Claude Desktop with persistent MCP server process
     FAILING SCENARIO: Simulator tests calling server.py as individual subprocesses
@@ -49,7 +51,7 @@ Key Features:
   most recent file context is preserved when token limits require exclusions.
 - Automatic turn limiting (20 turns max) to prevent runaway conversations
 - Context reconstruction for stateless request continuity
-- In-memory persistence with automatic expiration (3 hour TTL)
+- In-memory or SQLite persistence (PAL_THREAD_STORE) with automatic expiration (CONVERSATION_TIMEOUT_HOURS)
 - Thread-safe operations for concurrent access
 - Graceful degradation when storage is unavailable
 
@@ -121,6 +123,8 @@ context preservation and natural conversation understanding.
 import logging
 import os
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -227,14 +231,26 @@ class ThreadContext(BaseModel):
 
 def get_storage():
     """
-    Get in-memory storage backend for conversation persistence.
+    Get the storage backend for conversation persistence.
 
     Returns:
-        InMemoryStorage: Thread-safe in-memory storage backend
+        InMemoryStorage or SQLiteStorage, as PAL_THREAD_STORE selects (issue #56)
     """
     from .storage_backend import get_storage_backend
 
     return get_storage_backend()
+
+
+@contextmanager
+def thread_transaction() -> Iterator[None]:
+    """
+    Run the thread changes in the block as one step (issue #56).
+
+    Another writer, also in another PAL process with the SQLite store, cannot add a turn between the changes
+    of the block. So a user turn and its answer stay next to each other (issue #49).
+    """
+    with get_storage().atomic():
+        yield
 
 
 def create_thread(tool_name: str, initial_request: dict[str, Any], parent_thread_id: Optional[str] = None) -> str:
@@ -371,16 +387,6 @@ def add_turn(
     """
     logger.debug(f"[FLOW] Adding {role} turn to {thread_id} ({tool_name})")
 
-    context = get_thread(thread_id)
-    if not context:
-        logger.debug(f"[FLOW] Thread {thread_id} not found for turn addition")
-        return False
-
-    # Check turn limit to prevent runaway conversations
-    if len(context.turns) >= MAX_CONVERSATION_TURNS:
-        logger.debug(f"[FLOW] Thread {thread_id} at max turns ({MAX_CONVERSATION_TURNS})")
-        return False
-
     if files:
         from utils.file_utils import expand_directories
 
@@ -400,18 +406,35 @@ def add_turn(
         model_metadata=model_metadata,  # Additional model info
     )
 
+    # Read, change and write the thread in one transaction, so that a turn of another writer is not lost (issue #56)
+    try:
+        with thread_transaction():
+            return _append_turn(thread_id, turn)
+    except Exception as e:
+        logger.debug(f"[FLOW] Failed to save turn to storage: {type(e).__name__}")
+        return False
+
+
+def _append_turn(thread_id: str, turn: ConversationTurn) -> bool:
+    """Append the turn to the stored thread and refresh its TTL. The caller holds the transaction."""
+    context = get_thread(thread_id)
+    if not context:
+        logger.debug(f"[FLOW] Thread {thread_id} not found for turn addition")
+        return False
+
+    # Check turn limit to prevent runaway conversations
+    if len(context.turns) >= MAX_CONVERSATION_TURNS:
+        logger.debug(f"[FLOW] Thread {thread_id} at max turns ({MAX_CONVERSATION_TURNS})")
+        return False
+
     context.turns.append(turn)
     context.last_updated_at = datetime.now(timezone.utc).isoformat()
 
     # Save back to storage and refresh TTL
-    try:
-        storage = get_storage()
-        key = f"thread:{thread_id}"
-        storage.setex(key, CONVERSATION_TIMEOUT_SECONDS, context.model_dump_json())  # Refresh TTL to configured timeout
-        return True
-    except Exception as e:
-        logger.debug(f"[FLOW] Failed to save turn to storage: {type(e).__name__}")
-        return False
+    storage = get_storage()
+    key = f"thread:{thread_id}"
+    storage.setex(key, CONVERSATION_TIMEOUT_SECONDS, context.model_dump_json())  # Refresh TTL to configured timeout
+    return True
 
 
 def get_thread_chain(thread_id: str, max_depth: int = 20) -> list[ThreadContext]:

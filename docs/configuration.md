@@ -334,14 +334,24 @@ CHATGPT_MODELS_CONFIG_PATH=/path/to/chatgpt_models.json
 
 **Conversation Settings:**
 ```env
-# How long AI-to-AI conversation threads persist in memory (hours)
-# Conversations are auto-purged when claude closes its MCP connection or 
-# when a session is quit / re-launched 
+# How long AI-to-AI conversation threads persist after their last turn (hours)
+# With the default memory store, a restart of the PAL server also deletes them
 CONVERSATION_TIMEOUT_HOURS=5
 
 # Maximum conversation turns (each exchange = 2 turns)
 MAX_CONVERSATION_TURNS=20
+
+# Where PAL keeps the threads: memory (default) or sqlite
+# sqlite: a file that all PAL processes of the user share, so a thread survives a restart
+PAL_THREAD_STORE=memory
+# The SQLite file (default ~/.pal/threads.sqlite3). PAL makes it with mode 0600.
+PAL_THREAD_STORE_PATH=~/.pal/threads.sqlite3
+# The size cap of the stored threads in MB (default 200). Above it, PAL removes the oldest threads.
+PAL_THREAD_STORE_MAX_MB=200
 ```
+
+The SQLite store keeps prompts and answers on disk. For what it keeps, for how long, and how to delete it, see
+[Keep Threads on Disk](context-revival.md#keep-threads-on-disk).
 
 **Logging Configuration:**
 ```env

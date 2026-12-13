@@ -783,9 +783,7 @@ class SimpleTool(BaseTool):
         if not continuation_id:
             return
 
-        from utils.conversation_memory import add_turn
-
-        self._store_pending_user_turn(continuation_id)
+        from utils.conversation_memory import add_turn, thread_transaction
 
         model_provider = None
         model_name = None
@@ -809,17 +807,28 @@ class SimpleTool(BaseTool):
             if model_info.get("turn_metadata"):
                 model_metadata = {**(model_metadata or {}), **model_info["turn_metadata"]}
 
-        add_turn(
-            continuation_id,
-            "assistant",
-            response_text,
-            files=self.get_request_files(request),
-            images=self.get_request_images(request),
-            tool_name=self.get_name(),
-            model_provider=model_provider,
-            model_name=model_name,
-            model_metadata=model_metadata,
-        )
+        # One transaction for the user turn and its answer: another writer cannot add a turn between them (#49, #56)
+        try:
+            with thread_transaction():
+                self._store_pending_user_turn(continuation_id)
+                add_turn(
+                    continuation_id,
+                    "assistant",
+                    response_text,
+                    files=self.get_request_files(request),
+                    images=self.get_request_images(request),
+                    tool_name=self.get_name(),
+                    model_provider=model_provider,
+                    model_name=model_name,
+                    model_metadata=model_metadata,
+                )
+        except Exception as e:
+            # The disk store can stay busy past its timeout. The answer still goes to the client.
+            import logging
+
+            logging.getLogger(f"tools.{self.get_name()}").warning(
+                f"Failed to store the turns of thread {continuation_id}: {type(e).__name__}"
+            )
 
     def _store_pending_user_turn(self, continuation_id: str) -> None:
         """
