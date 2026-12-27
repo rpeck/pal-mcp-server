@@ -52,12 +52,13 @@ The curated defaults in `conf/openrouter_models.json` include popular entries su
 
 | Alias | Canonical Model | Highlights |
 |-------|-----------------|------------|
-| `opus`, `claude-opus` | `anthropic/claude-opus-5.5` | Flagship Claude reasoning model with vision |
+| `opus`, `claude-opus` | `anthropic/claude-opus-5.6` | Flagship Claude reasoning model with vision |
 | `sonnet`, `sonnet4.5` | `anthropic/claude-sonnet-4.5` | Balanced Claude with high context window |
 | `haiku` | `anthropic/claude-haiku-5.5` | Fast Claude option with vision |
 | `pro`, `gemini` | `google/gemini-3.1-pro-preview` | Frontier Gemini with extended thinking |
 | `flash` | `google/gemini-2.5-flash` | Ultra-fast Gemini with vision |
-| `mistral`, `mistral-large` | `mistralai/mistral-large-4-0` | Mistral Large 4 |
+| `mistral` | `mistralai/mistral-5-flash` | Mistral 5 Flash |
+| `mistral-large` | `mistralai/mistral-large-4-0` | Mistral Large 4 |
 | `llama` | `meta-llama/llama-4-maverick` | Large open-weight model |
 | `deepseek-r1` | `deepseek/deepseek-r1-0528` | DeepSeek reasoning model |
 | `gpt5.2`, `gpt-5.2`, `5.2` | `openai/gpt-5.2` | Flagship GPT-5.2 with reasoning and vision |

@@ -37,8 +37,44 @@ of the work so you can enforce organisational preferences easily.
 
 The scores in this catalog come from the
 [Artificial Analysis (AA) Intelligence Index](https://artificialanalysis.ai/leaderboards/models)
-**v5.0.1**, **at `high` reasoning effort** (since 2026-10-28; leaderboard last read 2026-11-11). A model
-that AA measures gets its score from its `high` value, rounded to a whole number, through this ladder:
+**at `high` reasoning effort** (since 2026-10-28). The catalog uses two Index versions:
+
+- **v5.1.1** (leaderboard read 2026-12-27): the entries with `"aa_index_version": "5.1.1"`.
+- **v5.0.1** (leaderboard read 2026-11-11): the entries without `aa_index_version`. AA has not measured these
+  models on v5.1.1, and each description says so. Inkling and Inkling Small have v5.0.2 values (read 2026-12-11).
+
+Each entry keeps the ladder of its `aa_index_version`: the v5.1.1 ladder for v5.1.1 values, and the v5.0.1
+ladder for all other values. A model that AA measures gets its score from its `high` value, rounded to a whole
+number, through that ladder.
+
+### Ladder for Index v5.1.1
+
+| AA Index v5.1.1 | Score | | AA Index v5.1.1 | Score | | AA Index v5.1.1 | Score |
+|---|---|---|---|---|---|---|---|
+| 45+ | 20 | | 22 | 14 | | 8-9 | 8 |
+| 40-44 | 19 | | 19-21 | 13 | | 7 | 7 |
+| 33-39 | 18 | | 16-18 | 12 | | 5-6 | 6 |
+| 29-32 | 17 | | 14-15 | 11 | | 3-4 | 5 |
+| 27-28 | 16 | | 12-13 | 10 | | 2 | 4 |
+| 23-26 | 15 | | 10-11 | 9 | | 0-1 | 3 |
+
+- **Why this ladder:** AA moved from Index v5.0.1 to v5.1.1 in December 2026.
+  - v5.0.2 runs Terminal-Bench 4.1 and grades FrontierCode again.
+  - v5.1 replaces CritPt v2 with FrontierPhysics, and uses AutomationBench v1.5 and GDP.pdf v1.1.
+  - v5.1.1 runs Terminal-Bench in a new harness with context compaction, and changes the FrontierPhysics grading.
+  - The values dropped by 3 to 5 points at the top (Claude Opus 5.5 at high 52 -> 48, Gemini 4 Carbon at high
+    60 -> 55). With the v5.0.1 bounds, many scores would drop, but the models did not change.
+- **How the ladder was fitted:** the method is the same as for the v5 ladder below. The fit uses 51
+  (model, effort) pairs from the 17 models that AA measured on both versions: Beam 1.0, Claude Fable 5.2, Claude Haiku 5.5, Claude Opus 5.5, Claude Sonnet 5.5, Command A+, Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini 4 Neon, GPT-6 Luna, GPT-6.1 Terra, Grok 4.7, MiMo-V2.6 Pro, Mistral Large 4, Muse Wonder, Nemotron 3.5 Super VL, Tencent Hy4.
+  - Sort the v5.0.1 values and the v5.1.1 values separately, and pair them by rank.
+  - Fit a quadratic curve from v5.1.1 to v5.0.1. The residual SD is 0.73 points; the values go from 5.9 to 61.9.
+  - Convert each v5.0.1 step bound to v5.1.1 through the curve, and round it to a whole number. The bound of 14 is
+    the closest call (raw value 21.55, so 22). The bound of 3 stays at 0, as in the v5.0.1 ladder.
+  - The order of models follows v5.1.1; only the step bounds come from the fit.
+
+### Ladder for Index v5.0.1
+
+The entries without `aa_index_version` use this ladder.
 
 | AA Index v5.0.1 | Score | | AA Index v5.0.1 | Score | | AA Index v5.0.1 | Score |
 |---|---|---|---|---|---|---|---|
@@ -74,11 +110,14 @@ that AA measures gets its score from its `high` value, rounded to a whole number
       from 29 to 30 (raw value 29.6). So the three models at AA 29 drop from 16 to 15: DeepSeek V4.1 Flash,
       MiniMax M3.1 Flash and Step 5 Preview.
     - The bound of 4 stays at 2, as in the first ladder; the curve gives 1.4 there.
-  - Each conf file's `_README` names the AA version and the read date in `aa_version`. Change that line
-    at each AA regrade.
+  - Each conf file's `_README` names the AA versions and the read dates in `aa_version`, and
+    `aa_index_version` names the version of each entry. Change both at each AA regrade.
+
+### Rules for both ladders
+
 - **Effort anchor:** the score describes the model at `high` effort. PAL tools default to
   `thinking_mode: medium`, so a typical call runs one level below the anchor and can score a few Index
-  points lower (Claude Sonnet 5.5: 42 at high, 31 at medium). Ask for `thinking_mode: high` to get the
+  points lower (Claude Sonnet 5.5 on v5.1.1: 38 at high, 28 at medium). Ask for `thinking_mode: high` to get the
   scored behavior. For models that declare `effort_levels`, PAL sends the effort explicitly.
 - **No `high` row:** when AA lists one row only (no effort variants), that row is the anchor. When AA
   has rows below and above `high` but not `high` itself, the anchor is a linear interpolation between
@@ -87,7 +126,9 @@ that AA measures gets its score from its `high` value, rounded to a whole number
   interpolated or estimated entry says so in its description, with the rows it used and a range.
   - A `non-reasoning` row is a separate mode, not an effort level below `high`. It is not used for
     interpolation; it is only a floor for an estimate.
-  - Compute the median gaps again at each leaderboard read (2026-11-11: max to high 5.5, xhigh to high 2).
+  - Compute the median gaps again at each leaderboard read. On v5.1.1 (read 2026-12-27) they are max to
+    high 4.0 (13 models) and xhigh to high 2.6 (15 models). On v5.0.1 (read 2026-11-11) they were max to high
+    5.5 and xhigh to high 2. An estimate uses the gaps of its own Index version.
 - **Measured and estimated scores:** a model that AA does not list keeps an **estimated** score. The
   re-score to the `high` anchor lowered each such score of 12 or more by 1, the median change across
   the measured models with several effort levels; lower scores did not change. When AA publishes a
@@ -109,7 +150,8 @@ Generate it again with `python scripts/generate_model_catalog.py` after you chan
 | Field | Meaning |
 |---|---|
 | `aa_index` | The AA Index value at the `high` anchor behind the score (interpolated or estimated where AA has no `high` row). When two models share a score, the Anthropic provider uses it as the second sort key, so the model with the higher AA value wins the tie instead of the model whose name sorts last. |
-| `aa_index_by_effort` | The AA value at each effort level, for example `{"low": 42, "medium": 48, "high": 50, "xhigh": 51, "max": 52}`. `default` means AA lists a single row. Values that AA marks as incomplete (`*`) are left out. |
+| `aa_index_by_effort` | The AA value at each effort level, for example `{"low": 42, "medium": 48, "high": 50, "xhigh": 51, "max": 52}`. The keys are `non-reasoning`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. `default` means AA lists a single row. Values that AA marks as incomplete (`*`) are left out. |
+| `aa_index_version` | The AA Index version of `aa_index` and `aa_index_by_effort`, for example `"5.1.1"`. The score follows the ladder of that version. When the field is absent, the values come from v5.0.1 (v5.0.2 where the description says so), and the score follows the v5.0.1 ladder. |
 | `effort_levels` | The reasoning-effort levels the route accepts. PAL sends the tool's `thinking_mode` as an explicit effort for these models (see [advanced usage](advanced-usage.md#thinking-modes-as-reasoning-effort)). |
 | `auto_selectable` | `false` keeps a model out of auto mode. Use it for presets that cost much more per request, such as the OpenRouter `-pro` reasoning-mode presets and the Fusion meta-routers. |
 | `requires_opt_in` | `true` refuses the model, even by explicit name, unless `ALLOW_OPT_IN_MODELS` lists it (see [Cost Guard](configuration.md#cost-guard)). Set it on every OpenAI `-pro` model and every Fusion router; a test enforces both. |

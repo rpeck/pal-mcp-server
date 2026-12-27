@@ -129,6 +129,21 @@
     200), PAL removes the oldest threads and logs a warning. PAL does not write an entry whose key names a secret
     (for example `api_key`).
   - See [Keep Threads on Disk](docs/context-revival.md#keep-threads-on-disk).
+- The model catalog uses the Artificial Analysis Intelligence Index v5.1.1 (leaderboard read 2026-12-27).
+  - New models: Claude Opus 5.6 and Claude Sonnet 5.6, GPT-6.3 Astra, Gemini Helium, MiniMax M4, GLM-5.4, Mistral 5
+    Flash and Mistral 5 Nano, each on its native route and on OpenRouter. On OpenRouter only: Kimi K3.2 Flash, Muse
+    Ember 1.1, Muse Glimmer 1.5, Tencent Hy4 Flash and Step 5. DeepSeek V4.1 Flash 1214 is on OpenRouter, and the
+    native `deepseek-flash` now tracks this build. The new entries declare no `effort_levels`.
+  - The bare aliases follow the newest model: `astra`, `minimax`, `glm`, `deepseek`, `deepseek-flash`, `mistral`
+    and `step-5` moved, and on OpenRouter also `opus` and `sonnet`. `kimi` stays on Kimi K3.1 Pro.
+  - The native Claude Opus 5.6 and Sonnet 5.6 entries are explicit-only, and the native `opus` and `sonnet` stay
+    on 5.5. Without `effort_levels`, PAL sends a fixed thinking budget and a temperature, which current Claude
+    models reject. A live call must confirm their effort levels first.
+  - The models that AA measured again are re-scored on a new v5.1.1 ladder. The ladder comes from 51 (model, effort)
+    pairs of 17 models, with the same rank-paired quadratic fit as the v5 ladder (residual SD 0.73). See
+    [Model Capability Ranking](docs/model_ranking.md#ladder-for-index-v511).
+  - The new optional capability field `aa_index_version` names the Index version of an entry's AA values. Entries
+    that AA has not measured on v5.1.1 keep their v5.0.1 values, no version field, and the v5.0.1 ladder.
 
 ### Bug Fixes
 
