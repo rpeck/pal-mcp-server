@@ -1,7 +1,7 @@
 {
   "_README": {
     "description": "Model metadata for native OpenAI API access.",
-    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index v5.0.1 (leaderboard read 2026-11-11). Entries without them carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
+    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index. Entries with aa_index_version 5.1.1 come from Index v5.1.1 (leaderboard read 2026-12-27) and follow the v5.1.1 ladder in docs/model_ranking.md. The others come from v5.0.1 (leaderboard read 2026-11-11) and follow the v5.0.1 ladder. Entries without AA values carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
     "documentation": "https://github.com/BeehiveInnovations/pal-mcp-server/blob/main/docs/custom_models.md",
     "usage": "Models listed here are exposed directly through the OpenAI provider. Aliases are case-insensitive.",
     "field_notes": "Matches providers/shared/model_capabilities.py.",
@@ -21,9 +21,10 @@
       "use_openai_response_api": "Set to true when the model must use the /responses endpoint (reasoning models like GPT-5.2 Pro). Leave false/omit for standard chat completions.",
       "default_reasoning_effort": "Default reasoning effort level for models that support it (e.g., 'low', 'medium', 'high'). Omit if not applicable.",
       "description": "Human-readable description of the model",
-      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index v5.0.1 at HIGH reasoning effort (aa_index_by_effort['high']; the read date is in aa_version) through the ladder in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
+      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index at HIGH reasoning effort (aa_index_by_effort['high']; the Index version is in aa_index_version, v5.0.1 when it is absent; the read date is in aa_version) through the ladder of that Index version in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
       "aa_index": "Optional AA Index value behind intelligence_score at the high-effort anchor (interpolated or estimated where AA has no high row; the description says which). Used to order models that share the same intelligence_score.",
-      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (v5.0.1 leaderboard; the read date is in aa_version), keyed by effort (non-reasoning, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (the Index version is in aa_index_version; the read date is in aa_version), keyed by effort (non-reasoning, minimal, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_version": "Optional Artificial Analysis Intelligence Index version of aa_index and aa_index_by_effort, for example '5.1.1'. The score follows the ladder of that version in docs/model_ranking.md. When it is absent, the values come from v5.0.1 (or v5.0.2 where the description says so) and the score follows the v5.0.1 ladder.",
       "effort_levels": "Optional list of reasoning-effort levels this route accepts. When set, PAL sends the tool's thinking_mode as an explicit effort, clamped to these levels; when absent, no effort is sent.",
       "allow_code_generation": "Whether this model can generate and suggest fully working code - complete with functions, files, and detailed implementation instructions - for your AI tool to use right away. Only set this to 'true' for a model more capable than the AI model / CLI you're currently using."
     }
@@ -377,7 +378,7 @@
         "xhigh": 52,
         "max": 55
       },
-      "description": "GPT-6.1 Sol (released 2026-09-29, 1M context, 128K output) - upgrade to GPT-6 Sol, below the GPT-6 Astra flagship; AA Intelligence Index v5 50 at high (55 at max). $2/$10 per M.",
+      "description": "GPT-6.1 Sol (released 2026-09-29, 1M context, 128K output) - upgrade to GPT-6 Sol, below the GPT-6 Astra flagship; AA Intelligence Index v5 50 at high (55 at max). $2/$10 per M. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -407,16 +408,17 @@
         "gpt6.1terra"
       ],
       "intelligence_score": 18,
-      "aa_index": 42,
+      "aa_index": 38,
       "aa_index_by_effort": {
-        "non-reasoning": 31,
-        "low": 29,
-        "medium": 38,
-        "high": 42,
-        "xhigh": 45,
-        "max": 51
+        "non-reasoning": 28,
+        "low": 25,
+        "medium": 34,
+        "high": 38,
+        "xhigh": 41,
+        "max": 47
       },
-      "description": "GPT-6.1 Terra (released 2026-10-26, 1M context, 128K output) - mid-tier model of the GPT-6.1 family, below GPT-6.1 Sol, and the successor of GPT-5.6 Terra; strong at computer use and at reading screenshots. AA Intelligence Index v5 42 at high (51 at max). $1/$5 per M; prompts above 272K input tokens cost $2/$7.50 per M. No effort_levels until a live call confirms that the native route accepts them.",
+      "aa_index_version": "5.1.1",
+      "description": "GPT-6.1 Terra (released 2026-10-26, 1M context, 128K output) - mid-tier model of the GPT-6.1 family, below GPT-6.1 Sol, and the successor of GPT-5.6 Terra; strong at computer use and at reading screenshots. AA Intelligence Index v5.1.1 38 at high (47 at max; read 2026-12-27). $1/$5 per M; prompts above 272K input tokens cost $2/$7.50 per M. No effort_levels until a live call confirms that the native route accepts them.",
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -440,16 +442,17 @@
         "gpt6luna"
       ],
       "intelligence_score": 13,
-      "aa_index": 21,
+      "aa_index": 19,
       "aa_index_by_effort": {
         "non-reasoning": 9,
-        "low": 10,
-        "medium": 18,
-        "high": 21,
-        "xhigh": 23,
-        "max": 28
+        "low": 9,
+        "medium": 16,
+        "high": 19,
+        "xhigh": 21,
+        "max": 24
       },
-      "description": "GPT-6 Luna (released 2026-09-22, 1M context, 128K output) - fast, low-cost tier of the GPT-6 series; AA Intelligence Index v5 21 at high (28 at max). $0.10/$0.50 per M.",
+      "aa_index_version": "5.1.1",
+      "description": "GPT-6 Luna (released 2026-09-22, 1M context, 128K output) - fast, low-cost tier of the GPT-6 series; AA Intelligence Index v5.1.1 19 at high (24 at max; read 2026-12-27). $0.10/$0.50 per M.",
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -474,7 +477,6 @@
       "model_name": "gpt-6-astra",
       "friendly_name": "OpenAI (GPT-6 Astra)",
       "aliases": [
-        "astra",
         "gpt6-astra",
         "gpt6astra"
       ],
@@ -487,7 +489,7 @@
         "xhigh": 55,
         "max": 57
       },
-      "description": "GPT-6 Astra (1M context, 128K output) - OpenAI flagship; AA Intelligence Index v5 55 at high (57 at max), above Opus 5.5 at high (52) and below it at max (58).",
+      "description": "GPT-6 Astra (1M context, 128K output) - OpenAI flagship; AA Intelligence Index v5 55 at high (57 at max), above Opus 5.5 at high (52) and below it at max (58). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -497,6 +499,39 @@
         "high",
         "xhigh"
       ],
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "max_image_size_mb": 20.0,
+      "default_reasoning_effort": "high",
+      "allow_code_generation": true,
+      "temperature_constraint": "fixed"
+    },
+    {
+      "model_name": "gpt-6.3-astra",
+      "friendly_name": "OpenAI (GPT-6.3 Astra)",
+      "aliases": [
+        "astra",
+        "gpt6.3-astra",
+        "gpt6.3astra"
+      ],
+      "intelligence_score": 20,
+      "aa_index": 58,
+      "aa_index_by_effort": {
+        "low": 39,
+        "medium": 54,
+        "high": 58,
+        "xhigh": 59,
+        "max": 62
+      },
+      "aa_index_version": "5.1.1",
+      "description": "GPT-6.3 Astra (1.05M context, 128K output; on OpenRouter since 2026-12-11) - OpenAI flagship, the newest Astra model; in the OpenAI /v1/models list on 2026-12-27. AA Intelligence Index v5.1.1 58 at high (39 at low, 54 at medium, 59 at xhigh, 62 at max; read 2026-12-27). $8/$40 per M (OpenRouter price; no OpenAI price was read). No effort_levels until a live call confirms them; the native route is not live-tested.",
+      "context_window": 1050000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,

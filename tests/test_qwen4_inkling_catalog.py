@@ -19,25 +19,27 @@ def _models(filename):
 
 
 def test_qwen4_and_inkling_scores_follow_the_aa_ladder():
-    # AA Intelligence Index v5.0.2, read 2026-12-11. One row -> that value; only xhigh -> xhigh minus 2 (ESTIMATE).
+    # Inkling and Inkling Small: AA Index v5.0.2 (read 2026-12-11), v5.0.1 ladder. Since 2026-12-27 the Qwen4 and
+    # Inkling 2 entries carry AA Index v5.1.1 values and follow the v5.1.1 ladder. One row -> that value; only
+    # xhigh -> xhigh minus the median xhigh-to-high gap (ESTIMATE: 2 on v5.0.2, 2.6 on v5.1.1).
     expected = {
-        ("qwen_models.json", "qwen4-max"): (18, 43),
-        ("qwen_models.json", "qwen4-35b-a3b"): (13, 23),
-        ("openrouter_models.json", "qwen/qwen4-max"): (18, 43),
-        ("openrouter_models.json", "qwen/qwen4-35b-a3b"): (13, 23),
-        ("openrouter_models.json", "thinkingmachines/inkling"): (9, 11),
-        ("openrouter_models.json", "thinkingmachines/inkling-small"): (8, 10),
-        ("openrouter_models.json", "thinkingmachines/inkling-2-small"): (16, 31),
-        ("openrouter_models.json", "thinkingmachines/inkling-2-mini"): (12, 20),
-        ("tinker_models.json", "thinkingmachines/Inkling-2-Small:peft:262144:serving"): (16, 31),
-        ("tinker_models.json", "thinkingmachines/Inkling-2-Mini:peft:262144:serving"): (12, 20),
-        ("tinker_models.json", "Qwen/Qwen4-35B-A3B:peft:262144:serving"): (13, 23),
+        ("qwen_models.json", "qwen4-max"): (18, 39, "v5.1.1"),
+        ("qwen_models.json", "qwen4-35b-a3b"): (13, 21.4, "v5.1.1"),
+        ("openrouter_models.json", "qwen/qwen4-max"): (18, 39, "v5.1.1"),
+        ("openrouter_models.json", "qwen/qwen4-35b-a3b"): (13, 21.4, "v5.1.1"),
+        ("openrouter_models.json", "thinkingmachines/inkling"): (9, 11, "v5.0.2"),
+        ("openrouter_models.json", "thinkingmachines/inkling-small"): (8, 10, "v5.0.2"),
+        ("openrouter_models.json", "thinkingmachines/inkling-2-small"): (16, 28, "v5.1.1"),
+        ("openrouter_models.json", "thinkingmachines/inkling-2-mini"): (13, 19, "v5.1.1"),
+        ("tinker_models.json", "thinkingmachines/Inkling-2-Small:peft:262144:serving"): (16, 28, "v5.1.1"),
+        ("tinker_models.json", "thinkingmachines/Inkling-2-Mini:peft:262144:serving"): (13, 19, "v5.1.1"),
+        ("tinker_models.json", "Qwen/Qwen4-35B-A3B:peft:262144:serving"): (13, 21.4, "v5.1.1"),
     }
-    for (conf, name), (score, anchor) in expected.items():
+    for (conf, name), (score, anchor, version) in expected.items():
         entry = _models(conf)[name]
         assert entry["intelligence_score"] == score, name
         assert entry["aa_index"] == anchor, name
-        assert "v5.0.2" in entry["description"], name
+        assert version in entry["description"], name
         if "xhigh" in entry["aa_index_by_effort"] and "high" not in entry["aa_index_by_effort"]:
             assert "ESTIMATE" in entry["description"], name
 

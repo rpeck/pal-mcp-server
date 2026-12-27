@@ -1,7 +1,7 @@
 {
   "_README": {
     "description": "Model metadata for Anthropic's Claude API (direct Messages API access).",
-    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index v5.0.1 (leaderboard read 2026-11-11; Claude Fable 5.1 from its model pages, read the same day). Entries without them carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
+    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index. Entries with aa_index_version 5.1.1 come from Index v5.1.1 (leaderboard read 2026-12-27) and follow the v5.1.1 ladder in docs/model_ranking.md. The others come from v5.0.1 (leaderboard read 2026-11-11; Claude Fable 5.1 from its model pages, read the same day) and follow the v5.0.1 ladder. Entries without AA values carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
     "documentation": "https://github.com/BeehiveInnovations/pal-mcp-server/blob/main/docs/custom_models.md",
     "usage": "Models listed here are exposed directly through the native Anthropic provider (ANTHROPIC_API_KEY). Aliases are case-insensitive. Claude models are also reachable via OpenRouter (anthropic/... IDs); when both an Anthropic key and OpenRouter are configured, the native Anthropic provider wins by priority so bare aliases like 'opus'/'fable' route direct.",
     "field_notes": "Matches providers/shared/model_capabilities.py.",
@@ -20,14 +20,46 @@
       "temperature_constraint": "Type of temperature constraint: 'fixed', 'range', 'discrete', or omit for default range",
       "default_reasoning_effort": "Default reasoning effort level for models that support it",
       "description": "Human-readable description of the model",
-      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index v5.0.1 at HIGH reasoning effort (aa_index_by_effort['high']; the read date is in aa_version) through the ladder in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
+      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index at HIGH reasoning effort (aa_index_by_effort['high']; the Index version is in aa_index_version, v5.0.1 when it is absent; the read date is in aa_version) through the ladder of that Index version in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
       "aa_index": "Optional AA Index value behind intelligence_score at the high-effort anchor (interpolated or estimated where AA has no high row; the description says which). Used to order models that share the same intelligence_score.",
-      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (v5.0.1 leaderboard; the read date is in aa_version), keyed by effort (non-reasoning, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (the Index version is in aa_index_version; the read date is in aa_version), keyed by effort (non-reasoning, minimal, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_version": "Optional Artificial Analysis Intelligence Index version of aa_index and aa_index_by_effort, for example '5.1.1'. The score follows the ladder of that version in docs/model_ranking.md. When it is absent, the values come from v5.0.1 (or v5.0.2 where the description says so) and the score follows the v5.0.1 ladder.",
       "effort_levels": "Optional list of reasoning-effort levels this route accepts. When set, PAL sends the tool's thinking_mode as an explicit effort, clamped to these levels; when absent, no effort is sent.",
       "allow_code_generation": "Whether this model can generate fully working code for your AI tool to use right away. Only true for a model more capable than the AI model / CLI you're currently using."
     }
   },
   "models": [
+    {
+      "model_name": "claude-opus-5-6",
+      "friendly_name": "Claude Opus 5.6",
+      "aliases": [
+        "opus-5.6"
+      ],
+      "intelligence_score": 20,
+      "aa_index": 61,
+      "aa_index_by_effort": {
+        "low": 59,
+        "medium": 59,
+        "high": 61,
+        "xhigh": 62,
+        "max": 65
+      },
+      "aa_index_version": "5.1.1",
+      "auto_selectable": false,
+      "description": "Anthropic flagship (1M context, 128K output; on OpenRouter since 2026-12-21) - the successor of Opus 5.5. AA Intelligence Index v5.1.1 61 at high (59 at low, 59 at medium, 62 at xhigh, 65 at max; read 2026-12-27), the highest value at high in this catalog. Adaptive thinking is always on; the API default effort is medium. $4/$20 per M (Anthropic price, docs.claude.com models overview, 2026-12-27). Not live-tested. EXPLICIT-ONLY on this route for now (auto_selectable false), and the bare opus alias stays on Opus 5.5: without effort_levels PAL sends a fixed thinking budget and a temperature, which current Claude models reject with HTTP 400. After a live call confirms the effort levels, declare them, move the alias here and drop auto_selectable.",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "max_image_size_mb": 20.0,
+      "max_thinking_tokens": 32768,
+      "allow_code_generation": true
+    },
     {
       "model_name": "claude-opus-5-5",
       "friendly_name": "Claude Opus 5.5",
@@ -37,15 +69,16 @@
         "claude-opus"
       ],
       "intelligence_score": 20,
-      "aa_index": 52,
+      "aa_index": 48,
       "aa_index_by_effort": {
-        "low": 35,
-        "medium": 48,
-        "high": 52,
-        "xhigh": 57,
-        "max": 59
+        "low": 32,
+        "medium": 45,
+        "high": 48,
+        "xhigh": 54,
+        "max": 55
       },
-      "description": "Anthropic flagship (1M context, released 2026-09-22) - AA Intelligence Index v5 59 at max effort and 52 at high, above Fable 5.1 (49 at max); at or above Fable 5.1 on most work for $4/$20, a fifth below Opus 5. The API default effort is Medium, which scores 48.",
+      "aa_index_version": "5.1.1",
+      "description": "Anthropic flagship (1M context, released 2026-09-22) - AA Intelligence Index v5.1.1 48 at high (55 at max; read 2026-12-27), below its successor Claude Opus 5.6 (61 at high). $4/$20 per M, a fifth below Opus 5. The API default effort is Medium, which scores 45. The bare opus alias stays here until the native Opus 5.6 route declares effort_levels.",
       "context_window": 1000000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -131,15 +164,16 @@
         "fable-5.2"
       ],
       "intelligence_score": 20,
-      "aa_index": 62,
+      "aa_index": 58,
       "aa_index_by_effort": {
-        "low": 54,
-        "medium": 56,
-        "high": 62,
-        "xhigh": 62,
-        "max": 65
+        "low": 51,
+        "medium": 54,
+        "high": 58,
+        "xhigh": 59,
+        "max": 62
       },
-      "description": "Claude Fable 5.2 (released 2026-11-09, 1M context, 128K output) - Anthropic's Mythos-class model for autonomous long-horizon coding and knowledge work, the successor of Fable 5.1. It leads the AA Intelligence Index v5 at 62 at high (65 at max), above Gemini 4 Carbon (60 at high) and Opus 5.5 (52 at high). $8/$40 per M (Fable 5.1 was $10/$50); fast mode $16/$80. Anthropic reports fewer tokens than Fable 5.1 at medium effort and about 55% fewer safeguard blocks. Effort levels low to max (Anthropic launch post); the native route is not live-tested.",
+      "aa_index_version": "5.1.1",
+      "description": "Claude Fable 5.2 (released 2026-11-09, 1M context, 128K output) - Anthropic's Mythos-class model for autonomous long-horizon coding and knowledge work, the successor of Fable 5.1. AA Intelligence Index v5.1.1 58 at high (62 at max; read 2026-12-27), below Claude Opus 5.6 (61 at high). $8/$40 per M (Fable 5.1 was $10/$50); fast mode $16/$80. Anthropic reports fewer tokens than Fable 5.1 at medium effort and about 55% fewer safeguard blocks. Effort levels low to max (Anthropic launch post); the native route is not live-tested.",
       "context_window": 1000000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -175,7 +209,7 @@
         "xhigh": 50,
         "max": 49
       },
-      "description": "Anthropic Mythos-class model (1M context) - AA Intelligence Index v5 47 at high and 50 at xhigh, below Opus 5.5 (52 at high); autonomous long-horizon coding and knowledge work. Premium pricing ($10/$50). Superseded by Fable 5.2 (2026-11-09); AA no longer lists Fable 5.1 in the default leaderboard view; its AA model pages give the same values on v5.0.1 (read 2026-11-11).",
+      "description": "Anthropic Mythos-class model (1M context) - AA Intelligence Index v5 47 at high and 50 at xhigh, below Opus 5.5 (52 at high); autonomous long-horizon coding and knowledge work. Premium pricing ($10/$50). Superseded by Fable 5.2 (2026-11-09); AA no longer lists Fable 5.1 in the default leaderboard view; its AA model pages give the same values on v5.0.1 (read 2026-11-11). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "context_window": 1000000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -225,6 +259,37 @@
       "allow_code_generation": true
     },
     {
+      "model_name": "claude-sonnet-5-6",
+      "friendly_name": "Claude Sonnet 5.6",
+      "aliases": [
+        "sonnet-5.6"
+      ],
+      "intelligence_score": 20,
+      "aa_index": 54,
+      "aa_index_by_effort": {
+        "low": 46,
+        "medium": 49,
+        "high": 54,
+        "xhigh": 57,
+        "max": 59
+      },
+      "aa_index_version": "5.1.1",
+      "auto_selectable": false,
+      "description": "Claude Sonnet 5.6 (1M context, 128K output; on OpenRouter since 2026-12-21) - the successor of Sonnet 5.5. AA Intelligence Index v5.1.1 54 at high (46 at low, 49 at medium, 57 at xhigh, 59 at max; read 2026-12-27), above Claude Opus 5.5 (48 at high). Adaptive thinking; the API default effort is medium. $2/$10 per M (Anthropic price, docs.claude.com, 2026-12-27). Not live-tested. EXPLICIT-ONLY on this route for now (auto_selectable false), and the bare sonnet alias stays on Sonnet 5.5: without effort_levels PAL sends a fixed thinking budget and a temperature, which current Claude models reject with HTTP 400. After a live call confirms the effort levels, declare them, move the alias here and drop auto_selectable.",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "max_image_size_mb": 20.0,
+      "max_thinking_tokens": 32768,
+      "allow_code_generation": true
+    },
+    {
       "model_name": "claude-sonnet-5-5",
       "friendly_name": "Claude Sonnet 5.5",
       "aliases": [
@@ -233,15 +298,16 @@
         "claude-sonnet"
       ],
       "intelligence_score": 18,
-      "aa_index": 42,
+      "aa_index": 38,
       "aa_index_by_effort": {
-        "low": 26,
-        "medium": 31,
-        "high": 42,
-        "xhigh": 50,
-        "max": 55
+        "low": 23,
+        "medium": 28,
+        "high": 38,
+        "xhigh": 46,
+        "max": 52
       },
-      "description": "Claude Sonnet 5.5 (released 2026-09-28, 1M context, 128K output) - AA Intelligence Index v5 55 at max effort and 42 at high, above Fable 5.1 (49 at max) and below Opus 5.5 (59 at max). $2/$10 per M. Adaptive thinking, default effort high.",
+      "aa_index_version": "5.1.1",
+      "description": "Claude Sonnet 5.5 (released 2026-09-28, 1M context, 128K output) - AA Intelligence Index v5.1.1 38 at high (52 at max; read 2026-12-27), below its successor Claude Sonnet 5.6 (54 at high). $2/$10 per M. Adaptive thinking, default effort high. The bare sonnet alias stays here until the native Sonnet 5.6 route declares effort_levels.",
       "context_window": 1000000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -320,9 +386,9 @@
         "claude-haiku",
         "claude-haiku-5.5"
       ],
-      "intelligence_score": 16,
-      "aa_index": 30,
-      "description": "Claude Haiku 5.5 (released 2026-10-07, 1M context, 128K output) - small, fast tier for high-volume work; AA Intelligence Index v5 36 at max effort (30 at high). From $0.10/$0.50 per M. Adaptive thinking, default effort medium. Succeeds Haiku 4.5.",
+      "intelligence_score": 15,
+      "aa_index": 26,
+      "description": "Claude Haiku 5.5 (released 2026-10-07, 1M context, 128K output) - small, fast tier for high-volume work; AA Intelligence Index v5.1.1 26 at high (34 at max; read 2026-12-27). From $0.10/$0.50 per M. Adaptive thinking, default effort medium. Succeeds Haiku 4.5.",
       "context_window": 1000000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
@@ -336,12 +402,13 @@
       "max_thinking_tokens": 32768,
       "allow_code_generation": true,
       "aa_index_by_effort": {
-        "low": 19,
-        "medium": 25,
-        "high": 30,
-        "xhigh": 35,
-        "max": 36
+        "low": 17,
+        "medium": 22,
+        "high": 26,
+        "xhigh": 31,
+        "max": 34
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",

@@ -1,7 +1,7 @@
 {
   "_README": {
     "description": "Model metadata for OpenRouter-backed providers.",
-    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index v5.0.1 (leaderboard read 2026-11-11; Claude Fable 5.1 from its model pages, read the same day). Entries without them carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
+    "aa_version": "The aa_index and aa_index_by_effort values here come from the Artificial Analysis Intelligence Index. Entries with aa_index_version 5.1.1 come from Index v5.1.1 (leaderboard read 2026-12-27) and follow the v5.1.1 ladder in docs/model_ranking.md. The others come from v5.0.1 (leaderboard read 2026-11-11; Claude Fable 5.1 from its model pages, read the same day) and follow the v5.0.1 ladder; Inkling and Inkling Small come from v5.0.2 (read 2026-12-11) and also follow the v5.0.1 ladder. Entries without AA values carry estimated or v4.3-based scores; each description says which. Change this line at each AA regrade.",
     "documentation": "https://github.com/BeehiveInnovations/pal-mcp-server/blob/main/docs/custom_models.md",
     "usage": "Models listed here are exposed through OpenRouter. Aliases are case-insensitive.",
     "field_notes": "Matches providers/shared/model_capabilities.py.",
@@ -20,9 +20,10 @@
       "use_openai_response_api": "Set to true when the model must use the /responses endpoint (reasoning models like GPT-5.2 Pro). Leave false/omit for standard chat completions.",
       "default_reasoning_effort": "Default reasoning effort level for models that support it (e.g., 'low', 'medium', 'high'). Omit if not applicable.",
       "description": "Human-readable description of the model",
-      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index v5.0.1 at HIGH reasoning effort (aa_index_by_effort['high']; the read date is in aa_version) through the ladder in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
+      "intelligence_score": "1-20 human rating used as the primary signal for auto-mode model ordering. Since 2026-10-28 it is anchored to the Artificial Analysis Intelligence Index at HIGH reasoning effort (aa_index_by_effort['high']; the Index version is in aa_index_version, v5.0.1 when it is absent; the read date is in aa_version) through the ladder of that Index version in docs/model_ranking.md, which keeps the 1-20 scale of the earlier v4.3 ladder. Entries without aa_index_by_effort carry estimated scores; models that AA measured on v4.3 but not on v5 keep their v4.3-based scores. PAL tools default to thinking_mode medium, so a typical call can score a few Index points below the anchor.",
       "aa_index": "Optional AA Index value behind intelligence_score at the high-effort anchor (interpolated or estimated where AA has no high row; the description says which). Used to order models that share the same intelligence_score.",
-      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (v5.0.1 leaderboard; the read date is in aa_version), keyed by effort (non-reasoning, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_by_effort": "Optional per-effort Artificial Analysis Intelligence Index values (the Index version is in aa_index_version; the read date is in aa_version), keyed by effort (non-reasoning, minimal, low, medium, high, xhigh, max; 'default' for a model with a single row). Values AA marks as incomplete (*) are left out.",
+      "aa_index_version": "Optional Artificial Analysis Intelligence Index version of aa_index and aa_index_by_effort, for example '5.1.1'. The score follows the ladder of that version in docs/model_ranking.md. When it is absent, the values come from v5.0.1 (or v5.0.2 where the description says so) and the score follows the v5.0.1 ladder.",
       "effort_levels": "Optional list of reasoning-effort levels this route accepts. When set, PAL sends the tool's thinking_mode as an explicit effort, clamped to these levels; when absent, no effort is sent.",
       "allow_code_generation": "Whether this model can generate and suggest fully working code - complete with functions, files, and detailed implementation instructions - for your AI tool to use right away. Only set this to 'true' for a model more capable than the AI model / CLI you're currently using."
     }
@@ -345,14 +346,15 @@
       "max_image_size_mb": 20.0,
       "supports_temperature": true,
       "temperature_constraint": "range",
-      "description": "Grok 4.7 via OpenRouter (released 2026-09-21) - xAI flagship for coding and agentic work; AA Intelligence Index v5 35 at high (31 at low, 35 at xhigh). $2/$6 per M. With DYNAMIC_MODEL_SELECTION on, the bare grok alias points here.",
-      "intelligence_score": 17,
-      "aa_index": 35,
+      "description": "Grok 4.7 via OpenRouter (released 2026-09-21) - xAI flagship for coding and agentic work; AA Intelligence Index v5.1.1 34 at high (28 at low, 34 at xhigh; read 2026-12-27). $2/$6 per M. With DYNAMIC_MODEL_SELECTION on, the bare grok alias points here.",
+      "intelligence_score": 18,
+      "aa_index": 34,
       "aa_index_by_effort": {
-        "low": 31,
-        "high": 35,
-        "xhigh": 35
+        "low": 28,
+        "high": 34,
+        "xhigh": 34
       },
+      "aa_index_version": "5.1.1",
       "dynamic_aliases": [
         "grok"
       ],
@@ -413,7 +415,7 @@
       "supports_images": true,
       "max_image_size_mb": 5.0,
       "allow_code_generation": true,
-      "description": "GPT-6.1 Sol via OpenRouter (backup route) - AA Intelligence Index v5 50 at high (55 at max). $2/$10 per M.",
+      "description": "GPT-6.1 Sol via OpenRouter (backup route) - AA Intelligence Index v5 50 at high (55 at max). $2/$10 per M. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 20,
       "aa_index": 50,
       "aa_index_by_effort": {
@@ -502,17 +504,18 @@
       "supports_images": true,
       "max_image_size_mb": 5.0,
       "allow_code_generation": true,
-      "description": "GPT-6.1 Terra via OpenRouter (backup route, listed 2026-10-26) - AA Intelligence Index v5 42 at high (51 at max). $1/$5 per M; prompts above 272K input tokens cost $2/$7.50 per M.",
+      "description": "GPT-6.1 Terra via OpenRouter (backup route, listed 2026-10-26) - AA Intelligence Index v5.1.1 38 at high (47 at max; read 2026-12-27). $1/$5 per M; prompts above 272K input tokens cost $2/$7.50 per M.",
       "intelligence_score": 18,
-      "aa_index": 42,
+      "aa_index": 38,
       "aa_index_by_effort": {
-        "non-reasoning": 31,
-        "low": 29,
-        "medium": 38,
-        "high": 42,
-        "xhigh": 45,
-        "max": 51
+        "non-reasoning": 28,
+        "low": 25,
+        "medium": 34,
+        "high": 38,
+        "xhigh": 41,
+        "max": 47
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 1.0,
       "output_price_per_m": 5.0
     },
@@ -564,19 +567,47 @@
       "supports_images": true,
       "max_image_size_mb": 5.0,
       "allow_code_generation": true,
-      "description": "GPT-6 Luna via OpenRouter (backup route) - AA Intelligence Index v5 21 at high (28 at max). $0.10/$0.50 per M.",
+      "description": "GPT-6 Luna via OpenRouter (backup route) - AA Intelligence Index v5.1.1 19 at high (24 at max; read 2026-12-27). $0.10/$0.50 per M.",
       "intelligence_score": 13,
-      "aa_index": 21,
+      "aa_index": 19,
       "aa_index_by_effort": {
         "non-reasoning": 9,
-        "low": 10,
-        "medium": 18,
-        "high": 21,
-        "xhigh": 23,
-        "max": 28
+        "low": 9,
+        "medium": 16,
+        "high": 19,
+        "xhigh": 21,
+        "max": 24
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.1,
       "output_price_per_m": 0.5
+    },
+    {
+      "model_name": "openai/gpt-6.3-astra",
+      "aliases": [
+        "or-gpt6.3-astra"
+      ],
+      "context_window": 1050000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 5.0,
+      "allow_code_generation": true,
+      "description": "GPT-6.3 Astra via OpenRouter (backup route, listed 2026-12-11) - OpenAI flagship, the newest Astra model; 1.05M context, 128K output. AA Intelligence Index v5.1.1 58 at high (39 at low, 54 at medium, 59 at xhigh, 62 at max; read 2026-12-27). $8/$40 per M. Text, image, audio and file input. No effort_levels until a live call confirms them.",
+      "intelligence_score": 20,
+      "aa_index": 58,
+      "aa_index_by_effort": {
+        "low": 39,
+        "medium": 54,
+        "high": 58,
+        "xhigh": 59,
+        "max": 62
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 8.0,
+      "output_price_per_m": 40.0
     },
     {
       "model_name": "openai/gpt-6-astra",
@@ -598,7 +629,7 @@
       "supports_images": true,
       "max_image_size_mb": 5.0,
       "allow_code_generation": true,
-      "description": "GPT-6 Astra via OpenRouter (backup route) - AA Intelligence Index v5 55 at high (57 at max).",
+      "description": "GPT-6 Astra via OpenRouter (backup route) - AA Intelligence Index v5 55 at high (57 at max). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 20,
       "aa_index": 55,
       "aa_index_by_effort": {
@@ -704,14 +735,15 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemini 4 Carbon via OpenRouter (listed 2026-11-10) - Google's strongest reasoning model; AA Intelligence Index v5 60 at high (58 at medium, 54 at low), second only to Claude Fable 5.2 (62). $2/$10 per M until 2026-11-30, then $4/$20. Multimodal input (text, image, audio, video, files). Live-tested through OpenRouter on 2026-11-10 at low and max effort: it answered correctly.",
+      "description": "Google Gemini 4 Carbon via OpenRouter (listed 2026-11-10) - Google's reasoning model for complex work; AA Intelligence Index v5.1.1 55 at high (54 at medium, 50 at low; read 2026-12-27), below Gemini 4 Neon (57 at high). $2/$10 per M until 2026-11-30, then $4/$20. Multimodal input (text, image, audio, video, files). Live-tested through OpenRouter on 2026-11-10 at low and max effort: it answered correctly.",
       "intelligence_score": 20,
-      "aa_index": 60,
+      "aa_index": 55,
       "aa_index_by_effort": {
-        "low": 54,
-        "medium": 58,
-        "high": 60
+        "low": 50,
+        "medium": 54,
+        "high": 55
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -720,8 +752,8 @@
         "max"
       ],
       "allow_code_generation": true,
-      "input_price_per_m": 2.0,
-      "output_price_per_m": 10.0
+      "input_price_per_m": 4.0,
+      "output_price_per_m": 20.0
     },
     {
       "model_name": "google/gemini-4-neon",
@@ -736,14 +768,16 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemini 4 Neon via OpenRouter (listed 2026-11-18) - Google's newest reasoning model; AA Intelligence Index v5.0.1 60 at high (55 at medium, 61 at xhigh), third overall behind GPT-6.2 Astra and Claude Fable 5.2; first on the AA Coding Agent Index (59 at xhigh). $3/$15 per M ($0.15 cached input). Multimodal input (text, image, audio, video, files). Served by Google and Google AI Studio.",
+      "description": "Google Gemini 4 Neon via OpenRouter (listed 2026-11-18) - Google's strongest reasoning model on the AA Index; AA Intelligence Index v5.1.1 57 at high (39 at low, 51 at medium, 59 at xhigh; read 2026-12-27). On 2026-11-19 it was first on the AA Coding Agent Index (59 at xhigh). $3/$15 per M ($0.15 cached input). Multimodal input (text, image, audio, video, files). Served by Google and Google AI Studio.",
       "intelligence_score": 20,
-      "aa_index": 60,
+      "aa_index": 57,
       "aa_index_by_effort": {
-        "medium": 55,
-        "high": 60,
-        "xhigh": 61
+        "low": 39,
+        "medium": 51,
+        "high": 57,
+        "xhigh": 59
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -768,13 +802,16 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemini 4 Hydrogen via OpenRouter (listed 2026-11-12) - the fast tier of the Gemini 4 family; AA Intelligence Index v5.0.1 51 at high (54 at xhigh), about 38% of Argon's cost per task. $1.50/$7.50 per M ($0.075 cached input). Multimodal input (text, image, audio, video, files). Served by Google and Google AI Studio.",
+      "description": "Google Gemini 4 Hydrogen via OpenRouter (listed 2026-11-12) - the fast tier of the Gemini 4 family; AA Intelligence Index v5.1.1 47 at high (22 at low, 36 at medium, 51 at xhigh; read 2026-12-27); on Index v5.0.1 about 38% of Argon's cost per task. $1.50/$7.50 per M ($0.075 cached input). Multimodal input (text, image, audio, video, files). Served by Google and Google AI Studio.",
       "intelligence_score": 20,
-      "aa_index": 51,
+      "aa_index": 47,
       "aa_index_by_effort": {
-        "high": 51,
-        "xhigh": 54
+        "low": 22,
+        "medium": 36,
+        "high": 47,
+        "xhigh": 51
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -782,6 +819,34 @@
         "xhigh",
         "max"
       ],
+      "allow_code_generation": true,
+      "input_price_per_m": 1.5,
+      "output_price_per_m": 7.5
+    },
+    {
+      "model_name": "google/gemini-helium",
+      "aliases": [
+        "or-gemini-helium",
+        "gemini-helium-or"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Google Gemini Helium via OpenRouter (listed 2026-12-18) - Google's newest thinking model; 1M context, 64K output. AA Intelligence Index v5.1.1 50 at high (21 at minimal, 25 at low, 40 at medium, 55 at xhigh; read 2026-12-27). $1.50/$7.50 per M. Multimodal input (text, image, audio, video, files). No effort_levels until a live call confirms them.",
+      "intelligence_score": 20,
+      "aa_index": 50,
+      "aa_index_by_effort": {
+        "minimal": 21,
+        "low": 25,
+        "medium": 40,
+        "high": 50,
+        "xhigh": 55
+      },
+      "aa_index_version": "5.1.1",
       "allow_code_generation": true,
       "input_price_per_m": 1.5,
       "output_price_per_m": 7.5
@@ -799,7 +864,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemini 4 Argon via OpenRouter (released 2026-10-13) - flagship reasoning model; AA Intelligence Index v5 50 (high), below Gemini 4 Carbon (60). $2/$10 per M. Multimodal input (text, image, audio, video, files).",
+      "description": "Google Gemini 4 Argon via OpenRouter (released 2026-10-13) - flagship reasoning model; AA Intelligence Index v5 50 (high), below Gemini 4 Carbon (60). $4/$20 per M (OpenRouter, read 2026-12-27). Multimodal input (text, image, audio, video, files). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 20,
       "aa_index": 50,
       "aa_index_by_effort": {
@@ -813,8 +878,8 @@
         "max"
       ],
       "allow_code_generation": true,
-      "input_price_per_m": 2.0,
-      "output_price_per_m": 10.0
+      "input_price_per_m": 4.0,
+      "output_price_per_m": 20.0
     },
     {
       "model_name": "google/gemini-3.8-flash",
@@ -829,7 +894,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemini 3.8 Flash via OpenRouter - AA Intelligence Index v5 31 (high; 23 at low, 30 at medium), newer than 3.7 Flash; text, image, audio and video input.",
+      "description": "Google Gemini 3.8 Flash via OpenRouter - AA Intelligence Index v5 31 (high; 23 at low, 30 at medium), newer than 3.7 Flash; text, image, audio and video input. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 16,
       "aa_index": 31,
       "aa_index_by_effort": {
@@ -970,8 +1035,6 @@
     {
       "model_name": "deepseek/deepseek-v4.1-flash-1017",
       "aliases": [
-        "deepseek",
-        "deepseek-flash",
         "deepseek-v4.1-flash-1017"
       ],
       "context_window": 1048576,
@@ -981,7 +1044,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "DeepSeek V4.1 Flash 1017 via OpenRouter (2026-10-17 build) - native image understanding, 1M context, up to 384K output; DeepSeek serves the same build as deepseek-flash. AA Intelligence Index v5 29 at high (33 at max, 19 non-reasoning; read 2026-11-10). $0.15/$0.60 per M. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly.",
+      "description": "DeepSeek V4.1 Flash 1017 via OpenRouter (2026-10-17 build) - native image understanding, 1M context, up to 384K output. DeepSeek's deepseek-flash served this build until the 1214 build replaced it (api-docs.deepseek.com, read 2026-12-27); the deepseek and deepseek-flash aliases point to deepseek/deepseek-v4.1-flash-1214. AA Intelligence Index v5.0.1 29 at high (33 at max, 19 non-reasoning; read 2026-11-10). $0.04/$0.30 per M (OpenRouter, read 2026-12-27). Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 15,
       "aa_index": 29,
       "aa_index_by_effort": {
@@ -989,8 +1052,33 @@
         "high": 29,
         "max": 33
       },
-      "input_price_per_m": 0.006,
-      "output_price_per_m": 0.5
+      "input_price_per_m": 0.04,
+      "output_price_per_m": 0.3
+    },
+    {
+      "model_name": "deepseek/deepseek-v4.1-flash-1214",
+      "aliases": [
+        "deepseek",
+        "deepseek-flash",
+        "deepseek-v4.1-flash-1214"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "DeepSeek V4.1 Flash 1214 via OpenRouter (2026-12-14 build) - native image understanding, 1M context; DeepSeek serves the same build as deepseek-flash (api-docs.deepseek.com, read 2026-12-27). AA Intelligence Index v5.1.1 37 at high (40 at max; read 2026-12-27). $0.02/$0.10 per M. No effort_levels until a live call confirms them.",
+      "intelligence_score": 18,
+      "aa_index": 37,
+      "aa_index_by_effort": {
+        "high": 37,
+        "max": 40
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.02,
+      "output_price_per_m": 0.1
     },
     {
       "model_name": "deepseek/deepseek-v4-pro",
@@ -1005,15 +1093,15 @@
       "supports_function_calling": true,
       "supports_images": false,
       "max_image_size_mb": 0.0,
-      "description": "DeepSeek V4 Pro via OpenRouter - flagship reasoning model (1M context). AA Intelligence Index v5 23 at max and 13 non-reasoning (listed as V4 Pro 0813, read 2026-11-10). Score at the high-effort anchor is an ESTIMATE: AA lists no reasoning row at or below high (max 23); high is estimated at 17.5 (range 10-21) from the median max-to-high gap of other models (5.5).",
+      "description": "DeepSeek V4 Pro via OpenRouter - flagship reasoning model (1M context). AA Intelligence Index v5 23 at max and 13 non-reasoning (listed as V4 Pro 0813, read 2026-11-10). Score at the high-effort anchor is an ESTIMATE: AA lists no reasoning row at or below high (max 23); high is estimated at 17.5 (range 10-21) from the median max-to-high gap of other models (5.5). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 11,
       "aa_index": 17.5,
       "aa_index_by_effort": {
         "non-reasoning": 13,
         "max": 23
       },
-      "input_price_per_m": 0.9553,
-      "output_price_per_m": 1.9105
+      "input_price_per_m": 0.89,
+      "output_price_per_m": 1.5069
     },
     {
       "model_name": "deepseek/deepseek-v4-flash",
@@ -1072,12 +1160,13 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Alibaba Qwen4 Max via OpenRouter - hosted flagship (no downloadable weights), text, image and video input, 1M context. AA Intelligence Index v5.0.2 43 (one row, read 2026-12-11); score pinned to the native qwen4-max entry. OpenRouter price $1.425/$4.275 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "description": "Alibaba Qwen4 Max via OpenRouter - hosted flagship (no downloadable weights), text, image and video input, 1M context. AA Intelligence Index v5.1.1 39 (one row, read 2026-12-27); score pinned to the native qwen4-max entry. OpenRouter price $1.425/$4.275 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
       "intelligence_score": 18,
-      "aa_index": 43,
+      "aa_index": 39,
       "aa_index_by_effort": {
-        "default": 43
+        "default": 39
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 1.425,
       "output_price_per_m": 4.275
     },
@@ -1104,14 +1193,16 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Alibaba Qwen4-35B-A3B via OpenRouter - open-weight Qwen4 MoE (Apache-2.0), text, image and video input, 1M context. AA Intelligence Index v5.0.2 lists only xhigh 25 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 23 (xhigh minus the median xhigh-to-high gap of 2). Score pinned to the native qwen4-35b-a3b entry. The :tee variant (trusted execution) is a separate route that PAL does not list. $0.024/$0.144 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "description": "Alibaba Qwen4-35B-A3B via OpenRouter - open-weight Qwen4 MoE (Apache-2.0), text, image and video input, 1M context. AA Intelligence Index v5.1.1 lists xhigh 24 and non-reasoning 14 (read 2026-12-27); the score at the high-effort anchor is an ESTIMATE: high taken as 21.4 (xhigh 24 minus the median xhigh-to-high gap of 2.6; range 16-24). Score pinned to the native qwen4-35b-a3b entry. The :tee variant (trusted execution) is a separate route that PAL does not list. $0.024/$0.144 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
       "intelligence_score": 13,
-      "aa_index": 23,
+      "aa_index": 21.4,
       "aa_index_by_effort": {
-        "xhigh": 25
+        "non-reasoning": 14,
+        "xhigh": 24
       },
-      "input_price_per_m": 0.024,
-      "output_price_per_m": 0.144
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.02,
+      "output_price_per_m": 0.15
     },
     {
       "model_name": "thinkingmachines/inkling",
@@ -1135,14 +1226,14 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Thinking Machines Inkling (2026-07, the first generation) via OpenRouter - 952B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 lists only xhigh 13 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 11 (xhigh minus the median xhigh-to-high gap of 2). $1.25/$5.0625 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "description": "Thinking Machines Inkling (2026-07, the first generation) via OpenRouter - 952B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 lists only xhigh 13 (read 2026-12-11); the score at the high-effort anchor is an ESTIMATE: high taken as 11 (xhigh minus the median xhigh-to-high gap of 2). $1.25/$5.0625 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.2.",
       "intelligence_score": 9,
       "aa_index": 11,
       "aa_index_by_effort": {
         "xhigh": 13
       },
-      "input_price_per_m": 1.25,
-      "output_price_per_m": 5.0625
+      "input_price_per_m": 1.2,
+      "output_price_per_m": 5.0
     },
     {
       "model_name": "thinkingmachines/inkling-small",
@@ -1166,7 +1257,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Thinking Machines Inkling Small (2026-07) via OpenRouter - 266B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling-Small (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 10 at high (read 2026-12-11). The :batch variant is a separate route that PAL does not list. $0.45/$1.20 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "description": "Thinking Machines Inkling Small (2026-07) via OpenRouter - 266B multimodal model (text, image and audio input), Apache-2.0 weights thinkingmachines/Inkling-Small (also NVFP4). Not on Tinker serving. AA Intelligence Index v5.0.2 10 at high (read 2026-12-11). The :batch variant is a separate route that PAL does not list. $0.45/$1.20 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.2.",
       "intelligence_score": 8,
       "aa_index": 10,
       "aa_index_by_effort": {
@@ -1197,12 +1288,13 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Thinking Machines Inkling 2 Small (2026-11) via OpenRouter - 594B MoE (17B active), text and image input, 1M context, built for agentic coding. Apache-2.0 weights thinkingmachines/Inkling-2-Small (also MXFP8). AA Intelligence Index v5.0.2 31 (one row, read 2026-12-11); score pinned to the Tinker entry. OpenRouter advertises 943,718 output tokens. $0.15/$0.50 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: minimal to max answered; none returned HTTP 400 (reasoning is mandatory on this model), so none is not declared.",
+      "description": "Thinking Machines Inkling 2 Small (2026-11) via OpenRouter - 594B MoE (17B active), text and image input, 1M context, built for agentic coding. Apache-2.0 weights thinkingmachines/Inkling-2-Small (also MXFP8). AA Intelligence Index v5.1.1 28 (one row, read 2026-12-27); score pinned to the Tinker entry. OpenRouter advertises 943,718 output tokens. $0.15/$0.50 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: minimal to max answered; none returned HTTP 400 (reasoning is mandatory on this model), so none is not declared.",
       "intelligence_score": 16,
-      "aa_index": 31,
+      "aa_index": 28,
       "aa_index_by_effort": {
-        "default": 31
+        "default": 28
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.15,
       "output_price_per_m": 0.5
     },
@@ -1228,14 +1320,15 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Thinking Machines Inkling 2 Mini (2026-11) via OpenRouter - looped MoE transformer: 26.4B total, 3.4B active weights, about 5.4B effective active parameters per token because its middle 12 of 24 layers run three times (model card). Text and image input, 1M context. Apache-2.0 weights thinkingmachines/Inkling-2-Mini. AA Intelligence Index v5.0.2 20 (one row, read 2026-12-11); score pinned to the Tinker entry. The :tee variant is a separate route that PAL does not list. $0.06/$0.24 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
-      "intelligence_score": 12,
-      "aa_index": 20,
+      "description": "Thinking Machines Inkling 2 Mini (2026-11) via OpenRouter - looped MoE transformer: 26.4B total, 3.4B active weights, about 5.4B effective active parameters per token because its middle 12 of 24 layers run three times (model card). Text and image input, 1M context. Apache-2.0 weights thinkingmachines/Inkling-2-Mini. AA Intelligence Index v5.1.1 19 (one row, read 2026-12-27); score pinned to the Tinker entry. The :tee variant is a separate route that PAL does not list. $0.06/$0.24 per M (read 2026-12-11). Live-tested through OpenRouter on 2026-12-11: every declared effort level answered, and none turned reasoning off (0 reasoning tokens).",
+      "intelligence_score": 13,
+      "aa_index": 19,
       "aa_index_by_effort": {
-        "default": 20
+        "default": 19
       },
-      "input_price_per_m": 0.06,
-      "output_price_per_m": 0.24
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.0248,
+      "output_price_per_m": 0.099
     },
     {
       "model_name": "qwen/qwen3.8-max-0902",
@@ -1253,7 +1346,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Alibaba Qwen3.8 Max 0902 via OpenRouter (2026-09-01 snapshot) - post-trained for coding and agent work; #1 on Code Arena WebDev (1691). AA Intelligence Index v5.0.1 lists this snapshot at 34 (one row, read 2026-11-11); score pinned to the native qwen3.8-max-0902 entry.",
+      "description": "Alibaba Qwen3.8 Max 0902 via OpenRouter (2026-09-01 snapshot) - post-trained for coding and agent work; #1 on Code Arena WebDev (1691). AA Intelligence Index v5.0.1 lists this snapshot at 34 (one row, read 2026-11-11); score pinned to the native qwen3.8-max-0902 entry. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 17,
       "aa_index": 34,
       "aa_index_by_effort": {
@@ -1317,9 +1410,30 @@
       "output_price_per_m": 6.0
     },
     {
+      "model_name": "stepfun/step-5",
+      "aliases": [
+        "step-5"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 64000,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "StepFun Step 5 via OpenRouter (listed 2026-11-30) - the final release after Step 5 Preview: flagship agentic model, 1M context, text, image and video input. AA Intelligence Index v5.1.1 37 (one row, read 2026-12-27). $1.00/$2.70 per M. The step-5 alias points here. No effort_levels until a live call confirms them.",
+      "intelligence_score": 18,
+      "aa_index": 37,
+      "aa_index_by_effort": {
+        "default": 37
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 1.0,
+      "output_price_per_m": 2.7
+    },
+    {
       "model_name": "stepfun/step-5-preview",
       "aliases": [
-        "step-5",
         "step-5-preview"
       ],
       "context_window": 1000000,
@@ -1329,7 +1443,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "StepFun Step 5 Preview via OpenRouter (released 2026-10-08) - flagship agentic model, sparse MoE (27B active / 600B total), 1M context. AA Intelligence Index v5 29 (one row). $1.00/$2.70 per M. Preview: may change or be withdrawn.",
+      "description": "StepFun Step 5 Preview via OpenRouter (released 2026-10-08) - flagship agentic model, sparse MoE (27B active / 600B total), 1M context. AA Intelligence Index v5 29 (one row). $1.00/$2.70 per M. Preview: may change or be withdrawn. AA has not measured this model on Index v5.1.1 (read 2026-12-27): AA now lists only the final Step 5 (stepfun/step-5), so the values are v5.0.1. The step-5 alias points to stepfun/step-5.",
       "intelligence_score": 15,
       "aa_index": 29,
       "aa_index_by_effort": {
@@ -1357,7 +1471,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Alibaba Qwen3.8 27B via OpenRouter - dense open-weight tier (1M context, AA Intelligence Index v5 20 at xhigh, 17 at medium, 16 at low, 10 non-reasoning; read 2026-11-10). Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as 18.5, halfway between medium (17) and xhigh (20).",
+      "description": "Alibaba Qwen3.8 27B via OpenRouter - dense open-weight tier (1M context, AA Intelligence Index v5 20 at xhigh, 17 at medium, 16 at low, 10 non-reasoning; read 2026-11-10). Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as 18.5, halfway between medium (17) and xhigh (20). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 12,
       "aa_index": 18.5,
       "aa_index_by_effort": {
@@ -1366,8 +1480,8 @@
         "medium": 17,
         "xhigh": 20
       },
-      "input_price_per_m": 0.15,
-      "output_price_per_m": 1.875
+      "input_price_per_m": 0.04,
+      "output_price_per_m": 2.3
     },
     {
       "model_name": "qwen/qwen3.6-flash",
@@ -1445,6 +1559,28 @@
       "intelligence_score": 13
     },
     {
+      "model_name": "moonshotai/kimi-k3.2-flash",
+      "aliases": [
+        "kimi-k3.2-flash"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Moonshot Kimi K3.2 Flash via OpenRouter (listed 2026-12-25) - multimodal reasoning model (1M context; text, image and video input). Not on the Kimi API platform yet (platform.moonshot.ai pricing page, 2026-12-27), so it has no native route, and the bare kimi alias stays on Kimi K3.1 Pro. AA Intelligence Index v5.1.1 lists only max 44 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 40 (range 30-41) from the median max-to-high gap of other models (4, read 2026-12-27). $0.30/$1.20 per M. No effort_levels until a live call confirms them.",
+      "intelligence_score": 19,
+      "aa_index": 40,
+      "aa_index_by_effort": {
+        "max": 44
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.3,
+      "output_price_per_m": 1.2
+    },
+    {
       "model_name": "moonshotai/kimi-k3.1-pro",
       "aliases": [
         "kimi",
@@ -1457,14 +1593,15 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Moonshot Kimi K3.1 Pro via OpenRouter (released 2026-10-23) - flagship multimodal reasoning model, a post-trained successor of Kimi K3 (1M context; text, image and video input). $2/$10 per M, about 41 tokens/s. AA Intelligence Index v5 46 (AA lists one row, the reasoning version, so that row is the high-effort anchor); the best open-weight model on v5.",
-      "intelligence_score": 19,
-      "aa_index": 46,
+      "description": "Moonshot Kimi K3.1 Pro via OpenRouter (released 2026-10-23) - flagship multimodal reasoning model, a post-trained successor of Kimi K3 (1M context; text, image and video input). $0.30/$8 per M (OpenRouter, read 2026-12-27), about 41 tokens/s. AA Intelligence Index v5.1.1 lists only max 43 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 39 (range 29-40) from the median max-to-high gap of other models (4, read 2026-12-27).",
+      "intelligence_score": 18,
+      "aa_index": 39,
       "aa_index_by_effort": {
-        "default": 46
+        "max": 43
       },
-      "input_price_per_m": 2.0,
-      "output_price_per_m": 10.0
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.3,
+      "output_price_per_m": 8.0
     },
     {
       "model_name": "moonshotai/kimi-k3",
@@ -1536,11 +1673,34 @@
       "output_price_per_m": 3.325
     },
     {
-      "model_name": "z-ai/glm-5.3",
+      "model_name": "z-ai/glm-5.4",
       "aliases": [
         "glm",
-        "glm-5.3",
-        "glm5"
+        "glm5",
+        "glm-5.4"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 0.0,
+      "description": "Zhipu GLM-5.4 via OpenRouter (listed 2026-12-02) - flagship reasoning and coding model, the successor of GLM-5.3; 1M context, text, image and video input. AA Intelligence Index v5.1.1: low 27, max 37 (read 2026-12-27). Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as 32 (range 27-37). $1.40/$4.40 per M. Score pinned to the native glm-5.4 entry. No effort_levels until a live call confirms them.",
+      "intelligence_score": 17,
+      "aa_index": 32,
+      "aa_index_by_effort": {
+        "low": 27,
+        "max": 37
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 1.4,
+      "output_price_per_m": 4.4
+    },
+    {
+      "model_name": "z-ai/glm-5.3",
+      "aliases": [
+        "glm-5.3"
       ],
       "context_window": 1048576,
       "max_output_tokens": 131072,
@@ -1549,15 +1709,15 @@
       "supports_function_calling": true,
       "supports_images": false,
       "max_image_size_mb": 0.0,
-      "description": "Zhipu GLM-5.3 via OpenRouter - flagship reasoning model (1M context, AA Intelligence Index v5 32 at max; reasoning always on). AA Intelligence Index v5: low 23, max 32. Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as about 27.",
+      "description": "Zhipu GLM-5.3 via OpenRouter - flagship reasoning model (1M context, AA Intelligence Index v5 32 at max; reasoning always on). AA Intelligence Index v5: low 23, max 32. Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as about 27. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 15,
       "aa_index": 27,
       "aa_index_by_effort": {
         "low": 23,
         "max": 32
       },
-      "input_price_per_m": 0.0699,
-      "output_price_per_m": 1.4
+      "input_price_per_m": 0.45,
+      "output_price_per_m": 2.0
     },
     {
       "model_name": "z-ai/glm-5.3-flash",
@@ -1572,14 +1732,15 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Zhipu GLM-5.3 Flash via OpenRouter - native multimodal MoE (320B/18B, 1M context, AA Intelligence Index v5 28, one row, read 2026-11-10; v4.3 was 42); flash sibling of GLM-5.3 at about a seventh of its output price and a thirtieth of its input price (OpenRouter, 2026-09-24).",
-      "intelligence_score": 15,
-      "aa_index": 28,
+      "description": "Zhipu GLM-5.3 Flash via OpenRouter - native multimodal MoE (320B/18B, 1M context); flash sibling of GLM-5.3 at about a seventh of its output price and a thirtieth of its input price (OpenRouter, 2026-09-24). AA Intelligence Index v5.1.1 lists only max 26 (read 2026-12-27; v4.3 was 42). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 22 (range 12-23) from the median max-to-high gap of other models (4, read 2026-12-27).",
+      "intelligence_score": 14,
+      "aa_index": 22,
       "aa_index_by_effort": {
-        "default": 28
+        "max": 26
       },
-      "input_price_per_m": 0.0399,
-      "output_price_per_m": 0.0784
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.075,
+      "output_price_per_m": 0.25
     },
     {
       "model_name": "z-ai/glm-5.1",
@@ -1629,13 +1790,14 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Meta Muse Wonder via OpenRouter (released 2026-10-12) - frontier reasoning model for complex agentic tasks; AA Intelligence Index v5 41 at high (44 at max). $4/$20 per M. Text, image, video, audio and PDF input. AA also lists a Muse Wonder Full (50 at max), which no route PAL uses offers. AA added the high row after 2026-10-28 (read 2026-11-10), so the score is measured, no longer an estimate.",
+      "description": "Meta Muse Wonder via OpenRouter (released 2026-10-12) - frontier reasoning model for complex agentic tasks; AA Intelligence Index v5.1.1 37 at high (40 at max; read 2026-12-27). $4/$20 per M. Text, image, video, audio and PDF input. On Index v5.0.1 AA also listed a Muse Wonder Full (50 at max), which no route PAL uses offers.",
       "intelligence_score": 18,
-      "aa_index": 41,
+      "aa_index": 37,
       "aa_index_by_effort": {
-        "high": 41,
-        "max": 44
+        "high": 37,
+        "max": 40
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -1645,6 +1807,32 @@
       ],
       "input_price_per_m": 4.0,
       "output_price_per_m": 20.0
+    },
+    {
+      "model_name": "meta/muse-ember-1.1",
+      "aliases": [
+        "muse-ember-1.1",
+        "ember-1.1"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "description": "Meta Muse Ember 1.1 via OpenRouter (listed 2026-12-08) - the update of Muse Ember, Meta's small, efficient model for high-volume agent work; 1M context. Text, image, video, audio and file input. AA Intelligence Index v5.1.1 34 at high (36 at xhigh, 37 at max; read 2026-12-27). $0.07/$0.35 per M. The bare ember alias stays on Muse Ember. No effort_levels until a live call confirms them.",
+      "intelligence_score": 18,
+      "aa_index": 34,
+      "aa_index_by_effort": {
+        "high": 34,
+        "xhigh": 36,
+        "max": 37
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.07,
+      "output_price_per_m": 0.35
     },
     {
       "model_name": "meta/muse-ember",
@@ -1660,7 +1848,7 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Meta Muse Ember via OpenRouter (released 2026-11-09) - Meta's smallest and most efficient model, for the high-volume work inside agent systems: tool calls, coding subtasks, routing, extraction and long-document parsing. 1M context, up to 512K output. AA Intelligence Index v5 36 at max (34 at xhigh), equal to Claude Haiku 5.5 at max for about a third of the cost per task. $0.10/$0.50 per M; prompts above 200K input tokens cost $0.30/$1.50. Text, image, video, audio and file input. Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high (xhigh 34, max 36); high is estimated at 32 (range 26-34) from the median xhigh-to-high gap of other models (2, read 2026-11-10). Live-tested through OpenRouter on 2026-11-10 with no effort, low and max: it answered correctly.",
+      "description": "Meta Muse Ember via OpenRouter (released 2026-11-09) - Meta's smallest and most efficient model, for the high-volume work inside agent systems: tool calls, coding subtasks, routing, extraction and long-document parsing. 1M context, up to 512K output. AA Intelligence Index v5 36 at max (34 at xhigh), equal to Claude Haiku 5.5 at max for about a third of the cost per task. $0.10/$0.50 per M; prompts above 200K input tokens cost $0.30/$1.50. Text, image, video, audio and file input. Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high (xhigh 34, max 36); high is estimated at 32 (range 26-34) from the median xhigh-to-high gap of other models (2, read 2026-11-10). Live-tested through OpenRouter on 2026-11-10 with no effort, low and max: it answered correctly. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 17,
       "aa_index": 32,
       "aa_index_by_effort": {
@@ -1676,6 +1864,30 @@
       ],
       "input_price_per_m": 0.1,
       "output_price_per_m": 0.5
+    },
+    {
+      "model_name": "meta/muse-glimmer-1.5",
+      "aliases": [
+        "muse-glimmer-1.5",
+        "glimmer"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 943718,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "description": "Meta Muse Glimmer 1.5 via OpenRouter (listed 2026-12-18) - Meta model with 1M context; text, image and video input. AA Intelligence Index v5.1.1 lists only xhigh 31 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 28.4 (range 23-31) from the median xhigh-to-high gap of other models (2.6, read 2026-12-27). $0.30/$1.20 per M. No effort_levels until a live call confirms them.",
+      "intelligence_score": 16,
+      "aa_index": 28.4,
+      "aa_index_by_effort": {
+        "xhigh": 31
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.3,
+      "output_price_per_m": 1.2
     },
     {
       "model_name": "meta/muse-spark-1.3",
@@ -1711,7 +1923,7 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Meta Muse Spark Open via OpenRouter (released 2026-10-15) - open-weight 816B-A42B model trained for agentic coding (1M context; weights under the Muse Model License, which has commercial limits). AA Intelligence Index v5 25 (xhigh). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high (xhigh 25); high is estimated at 23 (range 17-25) from the median xhigh-to-high gap of other models (2, read 2026-11-10). $1.25/$4.25 per M. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly, but it spends about 170-300 reasoning tokens even on a one-word answer, so a call with a small max_output_tokens can end before the answer.",
+      "description": "Meta Muse Spark Open via OpenRouter (released 2026-10-15) - open-weight 816B-A42B model trained for agentic coding (1M context; weights under the Muse Model License, which has commercial limits). AA Intelligence Index v5 25 (xhigh). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high (xhigh 25); high is estimated at 23 (range 17-25) from the median xhigh-to-high gap of other models (2, read 2026-11-10). $1.25/$4.25 per M. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly, but it spends about 170-300 reasoning tokens even on a one-word answer, so a call with a small max_output_tokens can end before the answer. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 13,
       "aa_index": 23,
       "aa_index_by_effort": {
@@ -1756,16 +1968,17 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Anthropic Claude Haiku 5.5 via OpenRouter (released 2026-10-07) - small, fast tier; AA Intelligence Index v5 36 at max effort (30 at high). $0.10/$0.50 per M. With DYNAMIC_MODEL_SELECTION on, the bare haiku alias points here.",
-      "intelligence_score": 16,
-      "aa_index": 30,
+      "description": "Anthropic Claude Haiku 5.5 via OpenRouter (released 2026-10-07) - small, fast tier; AA Intelligence Index v5.1.1 26 at high (34 at max; read 2026-12-27). $0.10/$0.50 per M. With DYNAMIC_MODEL_SELECTION on, the bare haiku alias points here.",
+      "intelligence_score": 15,
+      "aa_index": 26,
       "aa_index_by_effort": {
-        "low": 19,
-        "medium": 25,
-        "high": 30,
-        "xhigh": 35,
-        "max": 36
+        "low": 17,
+        "medium": 22,
+        "high": 26,
+        "xhigh": 31,
+        "max": 34
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -1777,9 +1990,40 @@
       "output_price_per_m": 0.5
     },
     {
-      "model_name": "anthropic/claude-sonnet-5.5",
+      "model_name": "anthropic/claude-sonnet-5.6",
       "aliases": [
         "claude-sonnet",
+        "sonnet-5.6",
+        "claude-sonnet-5.6"
+      ],
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "description": "Anthropic Claude Sonnet 5.6 via OpenRouter (listed 2026-12-21) - the successor of Sonnet 5.5; 1M context, 128K output. AA Intelligence Index v5.1.1 54 at high (46 at low, 49 at medium, 57 at xhigh, 59 at max; read 2026-12-27). $2/$10 per M. With DYNAMIC_MODEL_SELECTION on, the bare sonnet alias points here. No effort_levels until a live call confirms them.",
+      "intelligence_score": 20,
+      "aa_index": 54,
+      "aa_index_by_effort": {
+        "low": 46,
+        "medium": 49,
+        "high": 54,
+        "xhigh": 57,
+        "max": 59
+      },
+      "aa_index_version": "5.1.1",
+      "dynamic_aliases": [
+        "sonnet"
+      ],
+      "input_price_per_m": 2.0,
+      "output_price_per_m": 10.0
+    },
+    {
+      "model_name": "anthropic/claude-sonnet-5.5",
+      "aliases": [
         "sonnet-5.5",
         "claude-sonnet-5.5"
       ],
@@ -1798,27 +2042,53 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Anthropic Claude Sonnet 5.5 via OpenRouter (released 2026-09-28) - AA Intelligence Index v5 55 at max effort and 42 at high, above Fable 5.1 (49 at max). $2/$10 per M. With DYNAMIC_MODEL_SELECTION on, the bare sonnet alias points here.",
+      "description": "Anthropic Claude Sonnet 5.5 via OpenRouter (released 2026-09-28) - AA Intelligence Index v5.1.1 38 at high (52 at max; read 2026-12-27). $2/$10 per M. With DYNAMIC_MODEL_SELECTION on, the bare sonnet alias points to anthropic/claude-sonnet-5.6.",
       "intelligence_score": 18,
-      "aa_index": 42,
+      "aa_index": 38,
       "aa_index_by_effort": {
-        "low": 26,
-        "medium": 31,
-        "high": 42,
-        "xhigh": 50,
-        "max": 55
+        "low": 23,
+        "medium": 28,
+        "high": 38,
+        "xhigh": 46,
+        "max": 52
       },
-      "dynamic_aliases": [
-        "sonnet"
-      ],
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 2.0,
       "output_price_per_m": 10.0
     },
     {
-      "model_name": "anthropic/claude-opus-5.5",
+      "model_name": "anthropic/claude-opus-5.6",
       "aliases": [
         "opus",
         "claude-opus",
+        "opus-5.6",
+        "claude-opus-5.6"
+      ],
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "description": "Anthropic Claude Opus 5.6 via OpenRouter (listed 2026-12-21) - the successor of Opus 5.5; 1M context, 128K output. AA Intelligence Index v5.1.1 61 at high (59 at low, 59 at medium, 62 at xhigh, 65 at max; read 2026-12-27). $4/$20 per M. The bare opus alias points here. No effort_levels until a live call confirms them.",
+      "intelligence_score": 20,
+      "aa_index": 61,
+      "aa_index_by_effort": {
+        "low": 59,
+        "medium": 59,
+        "high": 61,
+        "xhigh": 62,
+        "max": 65
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 4.0,
+      "output_price_per_m": 20.0
+    },
+    {
+      "model_name": "anthropic/claude-opus-5.5",
+      "aliases": [
         "opus-5.5",
         "claude-opus-5.5"
       ],
@@ -1837,16 +2107,17 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Anthropic Claude Opus 5.5 via OpenRouter (released 2026-09-22) - AA Intelligence Index v5 59 at max effort and 52 at high, above Fable 5.1 (49 at max). $4/$20 per M. The bare opus alias points here.",
+      "description": "Anthropic Claude Opus 5.5 via OpenRouter (released 2026-09-22) - AA Intelligence Index v5.1.1 48 at high (55 at max; read 2026-12-27). $4/$20 per M. The bare opus alias points to anthropic/claude-opus-5.6.",
       "intelligence_score": 20,
-      "aa_index": 52,
+      "aa_index": 48,
       "aa_index_by_effort": {
-        "low": 35,
-        "medium": 48,
-        "high": 52,
-        "xhigh": 57,
-        "max": 59
+        "low": 32,
+        "medium": 45,
+        "high": 48,
+        "xhigh": 54,
+        "max": 55
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 4.0,
       "output_price_per_m": 20.0
     },
@@ -1872,16 +2143,17 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Anthropic Claude Fable 5.2 via OpenRouter (released 2026-11-09) - AA Intelligence Index v5 62 at high (65 at max), the top of the leaderboard, above Gemini 4 Carbon (60) and Opus 5.5 (52 at high). $8/$40 per M. Live-tested through OpenRouter on 2026-11-10 at low and max effort: it answered correctly.",
+      "description": "Anthropic Claude Fable 5.2 via OpenRouter (released 2026-11-09) - AA Intelligence Index v5.1.1 58 at high (62 at max; read 2026-12-27), below Claude Opus 5.6 (61 at high). $8/$40 per M. Live-tested through OpenRouter on 2026-11-10 at low and max effort: it answered correctly.",
       "intelligence_score": 20,
-      "aa_index": 62,
+      "aa_index": 58,
       "aa_index_by_effort": {
-        "low": 54,
-        "medium": 56,
-        "high": 62,
-        "xhigh": 62,
-        "max": 65
+        "low": 51,
+        "medium": 54,
+        "high": 58,
+        "xhigh": 59,
+        "max": 62
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 8.0,
       "output_price_per_m": 40.0
     },
@@ -1906,7 +2178,7 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Anthropic Claude Fable 5.1 via OpenRouter - AA Intelligence Index v5 47 at high and 50 at xhigh, below Opus 5.5 (52 at high). Premium pricing ($10/$50). Superseded by Fable 5.2 (2026-11-09); AA no longer lists Fable 5.1 in the default leaderboard view; its AA model pages give the same values on v5.0.1 (read 2026-11-11).",
+      "description": "Anthropic Claude Fable 5.1 via OpenRouter - AA Intelligence Index v5 47 at high and 50 at xhigh, below Opus 5.5 (52 at high). Premium pricing ($10/$50). Superseded by Fable 5.2 (2026-11-09); AA no longer lists Fable 5.1 in the default leaderboard view; its AA model pages give the same values on v5.0.1 (read 2026-11-11). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 19,
       "aa_index": 47,
       "aa_index_by_effort": {
@@ -1946,9 +2218,32 @@
       "output_price_per_m": 50.0
     },
     {
-      "model_name": "minimax/minimax-m3.1-flash",
+      "model_name": "minimax/minimax-m4",
       "aliases": [
         "minimax",
+        "minimax-m4"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 524288,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "MiniMax M4 via OpenRouter (listed 2026-12-03) - 2.74T open-weight model, 1M context, text, image and video input. AA Intelligence Index v5.1.1: low 38, max 43 (read 2026-12-27). Score at the high-effort anchor is interpolated: AA has no high row, so high is taken as 40.5 (range 38-43). $0.80/$3.10 per M. Score pinned to the native MiniMax-M4 entry. No effort_levels until a live call confirms them.",
+      "intelligence_score": 19,
+      "aa_index": 40.5,
+      "aa_index_by_effort": {
+        "low": 38,
+        "max": 43
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.8,
+      "output_price_per_m": 3.1
+    },
+    {
+      "model_name": "minimax/minimax-m3.1-flash",
+      "aliases": [
         "minimax-m3.1-flash"
       ],
       "context_window": 1048576,
@@ -1958,7 +2253,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "MiniMax M3.1 Flash via OpenRouter - multimodal MoE (1M context) for agentic coding; thinking is always on. $0.15/$0.60 per M (paid endpoint, checked 2026-10-27). AA Intelligence Index v5 29 (AA lists one row; MiniMax's default effort is max, so the score at the high-effort anchor may be a little high).",
+      "description": "MiniMax M3.1 Flash via OpenRouter - multimodal MoE (1M context) for agentic coding; thinking is always on. $0.15/$0.60 per M (paid endpoint, checked 2026-10-27). AA Intelligence Index v5 29 (AA lists one row; MiniMax's default effort is max, so the score at the high-effort anchor may be a little high). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 15,
       "aa_index": 29,
       "aa_index_by_effort": {
@@ -1979,7 +2274,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "MiniMax M3 via OpenRouter - flagship multimodal reasoning (1M context). AA Intelligence Index v5 19 (one row).",
+      "description": "MiniMax M3 via OpenRouter - flagship multimodal reasoning (1M context). AA Intelligence Index v5 19 (one row). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 12,
       "aa_index": 19,
       "aa_index_by_effort": {
@@ -2019,7 +2314,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Google Gemma 4 31B via OpenRouter - flagship open model (multimodal). AA Intelligence Index v5 4 (one row, read 2026-11-10; v4.3 was 15).",
+      "description": "Google Gemma 4 31B via OpenRouter - flagship open model (multimodal). AA Intelligence Index v5 4 (one row, read 2026-11-10; v4.3 was 15). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 5,
       "aa_index": 4,
       "aa_index_by_effort": {
@@ -2047,11 +2342,57 @@
       "output_price_per_m": 0.1
     },
     {
+      "model_name": "mistralai/mistral-5-flash",
+      "aliases": [
+        "mistral",
+        "mistral-5-flash",
+        "mistral-5-0-flash"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 262144,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Mistral 5 Flash via OpenRouter (listed 2026-12-17) - open-weight MoE, 1M context, 256K output, text and image input. AA Intelligence Index v5.1.1 lists only max 37 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 33 (range 23-34) from the median max-to-high gap of other models (4, read 2026-12-27). $0.084/$0.24 per M. The bare mistral alias points here. No effort_levels until a live call confirms them.",
+      "intelligence_score": 18,
+      "aa_index": 33,
+      "aa_index_by_effort": {
+        "max": 37
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.084,
+      "output_price_per_m": 0.24
+    },
+    {
+      "model_name": "mistralai/mistral-5-nano",
+      "aliases": [
+        "mistral-5-nano",
+        "mistral-5-0-nano"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 262144,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "description": "Mistral 5 Nano via OpenRouter (listed 2026-12-17) - small open-weight model, 1M context, 256K output, text and image input. AA Intelligence Index v5.1.1 lists only max 34 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 30 (range 20-31) from the median max-to-high gap of other models (4, read 2026-12-27). $0.042/$0.12 per M. No effort_levels until a live call confirms them.",
+      "intelligence_score": 17,
+      "aa_index": 30,
+      "aa_index_by_effort": {
+        "max": 34
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.042,
+      "output_price_per_m": 0.12
+    },
+    {
       "model_name": "mistralai/mistral-large-4-0",
       "aliases": [
         "mistral-large-4",
         "mistral-large-4-0",
-        "mistral",
         "mistral-large"
       ],
       "context_window": 1048576,
@@ -2061,13 +2402,13 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Mistral Large 4 via OpenRouter (released 2026-10-06) - frontier multimodal model for reasoning, coding and agentic work (1M context). AA Intelligence Index v5 26 at high (23 at medium; read 2026-11-10). The single Preview row (25) is gone. $0.68/$2.09 per M.",
+      "description": "Mistral Large 4 via OpenRouter (released 2026-10-06) - frontier multimodal model for reasoning, coding and agentic work (1M context). AA Intelligence Index v5.1.1 24 at high (read 2026-12-27; AA lists no medium row on v5.1.1). $0.68/$2.09 per M. The bare mistral alias points to mistralai/mistral-5-flash.",
       "intelligence_score": 15,
-      "aa_index": 26,
+      "aa_index": 24,
       "aa_index_by_effort": {
-        "medium": 23,
-        "high": 26
+        "high": 24
       },
+      "aa_index_version": "5.1.1",
       "effort_levels": [
         "low",
         "medium",
@@ -2109,7 +2450,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Mistral Small 4 (2603) via OpenRouter - fast, low-cost reasoning. AA Intelligence Index v5 4 (one row, read 2026-11-10).",
+      "description": "Mistral Small 4 (2603) via OpenRouter - fast, low-cost reasoning. AA Intelligence Index v5 4 (one row, read 2026-11-10). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 5,
       "aa_index": 4,
       "aa_index_by_effort": {
@@ -2131,7 +2472,7 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Xiaomi MiMo-V2.6-Flash via OpenRouter - 309B MoE with 15B active, MIT weights, 1M context, omnimodal (text/image/audio/video). AA Intelligence Index v5.0.1 27 (one row, read 2026-11-11), three points below Pro (30).",
+      "description": "Xiaomi MiMo-V2.6-Flash via OpenRouter - 309B MoE with 15B active, MIT weights, 1M context, omnimodal (text/image/audio/video). AA Intelligence Index v5.0.1 27 (one row, read 2026-11-11), three points below Pro (30). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 15,
       "aa_index": 27,
       "aa_index_by_effort": {
@@ -2172,12 +2513,13 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "Xiaomi MiMo-V2.6-Pro via OpenRouter - multimodal reasoning (1M context, AA Intelligence Index v5 30, one row).",
+      "description": "Xiaomi MiMo-V2.6-Pro via OpenRouter - multimodal reasoning (1M context, AA Intelligence Index v5.1.1 28, one row, read 2026-12-27).",
       "intelligence_score": 16,
-      "aa_index": 30,
+      "aa_index": 28,
       "aa_index_by_effort": {
-        "default": 30
+        "default": 28
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.435,
       "output_price_per_m": 0.87
     },
@@ -2228,14 +2570,14 @@
       "supports_function_calling": true,
       "supports_images": false,
       "max_image_size_mb": 0.0,
-      "description": "OpenAI gpt-oss-120b via OpenRouter - open-weight flagship (reasoning). AA Intelligence Index v5 4 at high (read 2026-11-10; v4.3 was 12).",
+      "description": "OpenAI gpt-oss-120b via OpenRouter - open-weight flagship (reasoning). AA Intelligence Index v5 4 at high (read 2026-11-10; v4.3 was 12). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 5,
       "aa_index": 4,
       "aa_index_by_effort": {
         "high": 4
       },
-      "input_price_per_m": 0.15,
-      "output_price_per_m": 0.6
+      "input_price_per_m": 0.09,
+      "output_price_per_m": 0.36
     },
     {
       "model_name": "openai/gpt-oss-20b",
@@ -2303,14 +2645,14 @@
       "supports_function_calling": true,
       "supports_images": false,
       "max_image_size_mb": 0.0,
-      "description": "NVIDIA Nemotron 3 Ultra via OpenRouter - largest Nemotron 3 tier (256K context, AA Intelligence Index v5 12).",
+      "description": "NVIDIA Nemotron 3 Ultra via OpenRouter - largest Nemotron 3 tier (256K context, AA Intelligence Index v5 12). AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "intelligence_score": 9,
       "aa_index": 12,
       "aa_index_by_effort": {
         "default": 12
       },
-      "input_price_per_m": 0.6,
-      "output_price_per_m": 2.4
+      "input_price_per_m": 0.3,
+      "output_price_per_m": 1.2
     },
     {
       "model_name": "nvidia/nemotron-3-super-120b-a12b",
@@ -2343,12 +2685,13 @@
       "supports_function_calling": true,
       "supports_images": true,
       "max_image_size_mb": 20.0,
-      "description": "NVIDIA Nemotron 3.5 Super VL (120B total, 12B active) via OpenRouter (released 2026-10-15) - open multimodal MoE for text, images, documents, GUI screenshots and video (1M context). AA Intelligence Index v5 14 (one row). $0.15/$0.50 per M. The bare nemotron aliases stay on Nemotron 3 Super, which the native NVIDIA route also serves. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly (it reasons for about 20-35 tokens before it answers).",
+      "description": "NVIDIA Nemotron 3.5 Super VL (120B total, 12B active) via OpenRouter (released 2026-10-15) - open multimodal MoE for text, images, documents, GUI screenshots and video (1M context). AA Intelligence Index v5.1.1 13 (one row, read 2026-12-27). $0.15/$0.50 per M. The bare nemotron aliases stay on Nemotron 3 Super, which the native NVIDIA route also serves. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly (it reasons for about 20-35 tokens before it answers).",
       "intelligence_score": 10,
-      "aa_index": 14,
+      "aa_index": 13,
       "aa_index_by_effort": {
-        "default": 14
+        "default": 13
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.15,
       "output_price_per_m": 0.47
     },
@@ -2383,12 +2726,13 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Cohere Command A+ via OpenRouter (released 2026-09-22) - enterprise agentic model, text and image input; AA Intelligence Index v5 6 (one row). $0.30/$1.50 per M.",
+      "description": "Cohere Command A+ via OpenRouter (released 2026-09-22) - enterprise agentic model, text and image input; AA Intelligence Index v5.1.1 6 (one row, read 2026-12-27). $0.30/$1.50 per M.",
       "intelligence_score": 6,
       "aa_index": 6,
       "aa_index_by_effort": {
         "default": 6
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.3,
       "output_price_per_m": 1.5
     },
@@ -2407,14 +2751,15 @@
       "supports_images": false,
       "max_image_size_mb": 0.0,
       "allow_code_generation": true,
-      "description": "Reflection Beam 1.0 (501B total, 23B active) via OpenRouter - open-weight text reasoning model for coding and long-horizon agentic work (announced 2026-10-05, on OpenRouter 2026-10-16; 1M context). AA Intelligence Index v5 18 (one row). $0.30/$1.00 per M. Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly (it reasons for about 16-30 tokens before it answers).",
-      "intelligence_score": 12,
-      "aa_index": 18,
+      "description": "Reflection Beam 1.0 (501B total, 23B active) via OpenRouter - open-weight text reasoning model for coding and long-horizon agentic work (announced 2026-10-05, on OpenRouter 2026-10-16; 1M context). AA Intelligence Index v5.1.1 15 (one row, read 2026-12-27). $0.125/$0.40 per M (OpenRouter, read 2026-12-27). Live-tested through PAL's OpenRouter provider on 2026-10-20: it answered correctly (it reasons for about 16-30 tokens before it answers).",
+      "intelligence_score": 11,
+      "aa_index": 15,
       "aa_index_by_effort": {
-        "default": 18
+        "default": 15
       },
-      "input_price_per_m": 0.3,
-      "output_price_per_m": 1.0
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.125,
+      "output_price_per_m": 0.4
     },
     {
       "model_name": "tencent/hy4",
@@ -2430,14 +2775,39 @@
       "supports_images": true,
       "max_image_size_mb": 20.0,
       "allow_code_generation": true,
-      "description": "Tencent Hy4 (Hunyuan 4) via OpenRouter (full release 2026-11-04) - reasoning model with vision and computer use; 1M context, 64K output. AA Intelligence Index v5 35 (one row). $0.42/$1.25 per M on OpenRouter. Tencent plans to publish the weights later. No effort_levels: AA lists one row, and a live call cannot show that the route uses an explicit effort. Live-tested through OpenRouter on 2026-11-10: it answered correctly.",
+      "description": "Tencent Hy4 (Hunyuan 4) via OpenRouter (full release 2026-11-04) - reasoning model with vision and computer use; 1M context, 64K output. AA Intelligence Index v5.1.1 32 (one row, read 2026-12-27). $0.42/$1.25 per M on OpenRouter. Tencent plans to publish the weights later. No effort_levels: AA lists one row, and a live call cannot show that the route uses an explicit effort. Live-tested through OpenRouter on 2026-11-10: it answered correctly.",
       "intelligence_score": 17,
-      "aa_index": 35,
+      "aa_index": 32,
       "aa_index_by_effort": {
-        "default": 35
+        "default": 32
       },
+      "aa_index_version": "5.1.1",
       "input_price_per_m": 0.417,
       "output_price_per_m": 1.2505
+    },
+    {
+      "model_name": "tencent/hy4-flash",
+      "aliases": [
+        "hy4-flash",
+        "tencent-hy4-flash"
+      ],
+      "context_window": 1048576,
+      "max_output_tokens": 471859,
+      "supports_extended_thinking": true,
+      "supports_json_mode": true,
+      "supports_function_calling": true,
+      "supports_images": true,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "description": "Tencent Hy4 Flash via OpenRouter (listed 2026-11-16) - the fast tier of Hy4 (Hunyuan 4); 1M context, text and image input. AA Intelligence Index v5.1.1 22 (one row, read 2026-12-27). $0.035/$0.1405 per M. No effort_levels: AA lists one row, and no live call confirms them.",
+      "intelligence_score": 14,
+      "aa_index": 22,
+      "aa_index_by_effort": {
+        "default": 22
+      },
+      "aa_index_version": "5.1.1",
+      "input_price_per_m": 0.035,
+      "output_price_per_m": 0.1405
     },
     {
       "model_name": "inception/mercury-3",

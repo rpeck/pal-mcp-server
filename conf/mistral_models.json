@@ -1,21 +1,69 @@
 {
   "_README": {
     "description": "Mistral via la Plateforme OpenAI-compatible API (native provider, MISTRAL_API_KEY).",
-    "aa_version": "AA Intelligence Index v5.0.1 (leaderboard read 2026-11-10, checked again 2026-11-11), the values of the mistralai/* OpenRouter entries for the same models. The scores follow the v5.0.1 ladder in docs/model_ranking.md. Change this line at each AA regrade.",
+    "aa_version": "Entries with aa_index_version 5.1.1 come from AA Intelligence Index v5.1.1 (leaderboard read 2026-12-27) and follow the v5.1.1 ladder in docs/model_ranking.md. The others come from v5.0.1 (leaderboard read 2026-11-10, checked again 2026-11-11) and follow the v5.0.1 ladder. The values are those of the mistralai/* OpenRouter entries for the same models. Change this line at each AA regrade.",
     "usage": "Base URL https://api.mistral.ai/v1. Mixed open/closed lineup. The model names are versioned API names, checked on 2026-11-21: mistral-small-2603 is in the API's model list (alias mistral-small-latest); mistral-large-4 is a valid name, but a subscription tier without Large gets 403 for it and does not list it. The old `*-latest` names are aliases. Scores and AA values are pinned to the mistralai/* OpenRouter entries for the same models. Verify model IDs against /models if a call fails."
   },
   "models": [
+    {
+      "model_name": "mistral-5-flash",
+      "friendly_name": "Mistral 5 Flash",
+      "aliases": [
+        "mistral",
+        "mistral-5-0-flash"
+      ],
+      "intelligence_score": 18,
+      "description": "Mistral 5 Flash (on OpenRouter since 2026-12-17) - open-weight MoE, 1M context, 256K output, text and image input. Direct la Plateforme API; API name mistral-5-flash (also mistral-5-0-flash; docs.mistral.ai model page, 2026-12-27). AA Intelligence Index v5.1.1 lists only max 37 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 33 (range 23-34) from the median max-to-high gap of other models (4, read 2026-12-27). $0.084/$0.24 per M (OpenRouter price; no Mistral price was read). The bare mistral alias points here. No effort_levels until a live call confirms them; not live-tested.",
+      "context_window": 1048576,
+      "max_output_tokens": 262144,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "max_image_size_mb": 20.0,
+      "aa_index": 33,
+      "aa_index_by_effort": {
+        "max": 37
+      },
+      "aa_index_version": "5.1.1"
+    },
+    {
+      "model_name": "mistral-5-nano",
+      "friendly_name": "Mistral 5 Nano",
+      "aliases": [
+        "mistral-5-0-nano"
+      ],
+      "intelligence_score": 17,
+      "description": "Mistral 5 Nano (on OpenRouter since 2026-12-17) - open-weight MoE, 1M context, 256K output, text and image input. Direct la Plateforme API; API name mistral-5-nano (also mistral-5-0-nano; docs.mistral.ai model page, 2026-12-27). AA Intelligence Index v5.1.1 lists only max 34 (read 2026-12-27). Score at the high-effort anchor is an ESTIMATE: AA lists no row at or below high; high is estimated at 30 (range 20-31) from the median max-to-high gap of other models (4, read 2026-12-27). $0.042/$0.12 per M (OpenRouter price; no Mistral price was read). No effort_levels until a live call confirms them; not live-tested.",
+      "context_window": 1048576,
+      "max_output_tokens": 262144,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "max_image_size_mb": 20.0,
+      "aa_index": 30,
+      "aa_index_by_effort": {
+        "max": 34
+      },
+      "aa_index_version": "5.1.1"
+    },
     {
       "model_name": "mistral-large-4",
       "friendly_name": "Mistral Large 4",
       "aliases": [
         "mistral-large-latest",
         "mistral-large-4-0",
-        "mistral",
         "mistral-large"
       ],
       "intelligence_score": 15,
-      "description": "Mistral Large 4 (v26.10) - flagship model for reasoning, coding and agentic work (1M context). Direct la Plateforme API. AA Intelligence Index v5 26 at high (23 at medium; read 2026-11-10), from the mistralai/mistral-large-4-0 OpenRouter entry. The old name mistral-large-latest is an alias. Not every Mistral subscription tier includes it: on 2026-11-21 a call with the maintainer's key got 403 \"This model is not available in your subscription tier\" (the name itself is valid; an unknown name gets 400). OpenRouter serves it as mistralai/mistral-large-4-0.",
+      "description": "Mistral Large 4 (v26.10) - flagship model for reasoning, coding and agentic work (1M context). Direct la Plateforme API. AA Intelligence Index v5.1.1 24 at high (read 2026-12-27; AA lists no medium row on v5.1.1), from the mistralai/mistral-large-4-0 OpenRouter entry. The old name mistral-large-latest is an alias; the bare mistral alias points to mistral-5-flash. Not every Mistral subscription tier includes it: on 2026-11-21 a call with the maintainer's key got 403 \"This model is not available in your subscription tier\" (the name itself is valid; an unknown name gets 400). OpenRouter serves it as mistralai/mistral-large-4-0.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "supports_extended_thinking": false,
@@ -25,11 +73,11 @@
       "supports_json_mode": true,
       "supports_images": false,
       "supports_temperature": true,
-      "aa_index": 26,
+      "aa_index": 24,
       "aa_index_by_effort": {
-        "medium": 23,
-        "high": 26
-      }
+        "high": 24
+      },
+      "aa_index_version": "5.1.1"
     },
     {
       "model_name": "mistral-small-2603",
@@ -40,7 +88,7 @@
         "mistral-small"
       ],
       "intelligence_score": 5,
-      "description": "Mistral Small 4 (2603) - fast, low-cost Apache-2.0 model. Direct la Plateforme API. The API's model list (read 2026-11-21) gives mistral-small-2603 with the aliases mistral-small-latest, and a 262,144-token context. AA Intelligence Index v5 4 (one row, read 2026-11-10), from the mistralai/mistral-small-2603 OpenRouter entry.",
+      "description": "Mistral Small 4 (2603) - fast, low-cost Apache-2.0 model. Direct la Plateforme API. The API's model list (read 2026-11-21) gives mistral-small-2603 with the aliases mistral-small-latest, and a 262,144-token context. AA Intelligence Index v5 4 (one row, read 2026-11-10), from the mistralai/mistral-small-2603 OpenRouter entry. AA has not measured this model on Index v5.1.1 (read 2026-12-27); the values are v5.0.1.",
       "context_window": 262144,
       "max_output_tokens": 65536,
       "supports_extended_thinking": false,
