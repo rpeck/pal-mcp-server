@@ -146,11 +146,17 @@
       ],
       "intelligence_score": 20,
       "aa_index": 50,
-      "description": "Gemini Helium (model code gemini-helium in the ai.google.dev models list, 2026-12-27; the Gemini API also lists gemini-4-helium; on OpenRouter since 2026-12-18) - Google's newest thinking model, 1M context, 64K output (1M with a larger budget). AA Intelligence Index v5.1.1 50 at high (21 at minimal, 25 at low, 40 at medium, 55 at xhigh; read 2026-12-27). Multimodal input (text, image, audio, video, files). $1.50/$7.50 per M (OpenRouter price; no Google price was read). No effort_levels until a live call confirms the thinking levels, so PAL sends a thinking_budget; the native route is not live-tested.",
+      "description": "Gemini Helium (model code gemini-helium in the ai.google.dev models list, 2026-12-27; the Gemini API also lists gemini-4-helium; on OpenRouter since 2026-12-18) - Google's newest thinking model, 1M context, 64K output (1M with a larger budget). AA Intelligence Index v5.1.1 50 at high (21 at minimal, 25 at low, 40 at medium, 55 at xhigh; read 2026-12-27). Multimodal input (text, image, audio, video, files). $1.50/$7.50 per M (OpenRouter price; no Google price was read). Live-tested on the Gemini API on 2026-12-27: thinking levels MINIMAL, LOW, MEDIUM and HIGH answered, so PAL sends a thinking level.",
       "context_window": 1048576,
       "max_output_tokens": 65536,
       "output_token_budget": 1048576,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,

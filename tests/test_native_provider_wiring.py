@@ -666,7 +666,7 @@ def test_entries_not_rerun_on_v5_1_1_keep_no_version_field():
 
 def test_december_27_releases():
     # Models listed 2026-11-16..12-25: AA Index v5.1.1 values read 2026-12-27, scored on the v5.1.1 ladder.
-    # New entries declare no effort_levels until a live call confirms them.
+    # A route declares effort_levels only after a live call confirms them (2026-12-27 probes).
     orm = _orm()
     expected_or = {
         "anthropic/claude-opus-5.6": 20,  # AA 61 at high
@@ -684,11 +684,15 @@ def test_december_27_releases():
         "tencent/hy4-flash": 14,  # AA 22, one row
         "stepfun/step-5": 18,  # AA 37, one row
     }
+    all_levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+    # OpenRouter: twelve routes refuse "none" (reasoning is mandatory); Hy4 Flash and DeepSeek 1214 accept it.
+    accepts_none = {"tencent/hy4-flash", "deepseek/deepseek-v4.1-flash-1214"}
     for name, score in expected_or.items():
         m = orm[name]
         assert m["intelligence_score"] == score, name
         assert m["aa_index_version"] == "5.1.1", name
-        assert "effort_levels" not in m, name
+        assert m["effort_levels"] == (all_levels if name in accepts_none else all_levels[1:]), name
+        assert "Live-tested" in m["description"], name
         assert m.get("input_price_per_m") is not None, name
     native = {
         ("anthropic_models.json", "claude-opus-5-6"): 20,
@@ -700,11 +704,17 @@ def test_december_27_releases():
         ("mistral_models.json", "mistral-5-flash"): 18,
         ("mistral_models.json", "mistral-5-nano"): 17,
     }
+    # Live-tested native routes: OpenAI accepts low to xhigh for GPT-6.3 Astra; Gemini Helium accepts the four
+    # thinking levels. The other native routes have no key on the test machine, so they declare none.
+    native_levels = {
+        "gpt-6.3-astra": ["low", "medium", "high", "xhigh"],
+        "gemini-helium": ["minimal", "low", "medium", "high"],
+    }
     for (conf, name), score in native.items():
         m = _models(conf)[name]
         assert m["intelligence_score"] == score, name
         assert m["aa_index_version"] == "5.1.1", name
-        assert "effort_levels" not in m, name
+        assert m.get("effort_levels") == native_levels.get(name), name
 
     # Bare family aliases follow newest-wins on both routes.
     a, o, mm, z, mi = (

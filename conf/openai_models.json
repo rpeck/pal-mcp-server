@@ -528,10 +528,16 @@
         "max": 62
       },
       "aa_index_version": "5.1.1",
-      "description": "GPT-6.3 Astra (1.05M context, 128K output; on OpenRouter since 2026-12-11) - OpenAI flagship, the newest Astra model; in the OpenAI /v1/models list on 2026-12-27. AA Intelligence Index v5.1.1 58 at high (39 at low, 54 at medium, 59 at xhigh, 62 at max; read 2026-12-27). $8/$40 per M (OpenRouter price; no OpenAI price was read). No effort_levels until a live call confirms them; the native route is not live-tested.",
+      "description": "GPT-6.3 Astra (1.05M context, 128K output; on OpenRouter since 2026-12-11) - OpenAI flagship, the newest Astra model; in the OpenAI /v1/models list on 2026-12-27. AA Intelligence Index v5.1.1 58 at high (39 at low, 54 at medium, 59 at xhigh, 62 at max; read 2026-12-27). $8/$40 per M (OpenRouter price; no OpenAI price was read). Live-tested on the OpenAI API on 2026-12-27: low, medium, high and xhigh answered; none, minimal and max returned HTTP 400.",
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "supports_extended_thinking": true,
+      "effort_levels": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
       "supports_system_prompts": true,
       "supports_streaming": true,
       "supports_function_calling": true,
