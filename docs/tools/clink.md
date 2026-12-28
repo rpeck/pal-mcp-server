@@ -139,9 +139,10 @@ You can make your own custom roles in `conf/cli_clients/` or tweak any of the sh
   - A client with an empty list (the default) rejects the input.
   - The shipped `codex.json` lists the models of Codex CLI 0.164.0 and the efforts `low` to `max`. `ultra`
     (automatic task delegation) is left out; add it in `~/.pal/cli_clients/codex.json` if you want it.
-  - The shipped `agy.json` lists the efforts `low` to `max` and only the two model slugs that the Antigravity
-    docs show (`gemini-4-neon-xhigh`, `gemini-4-hydrogen-medium`). `agy models` lists the slugs of your account.
-    Add them in `~/.pal/cli_clients/agy.json`. A slug that agy does not know fails with agy's error (exit status
+  - The shipped `agy.json` lists the efforts `low` to `max` and the 20 model slugs that `agy models` listed for
+    agy 1.5.30 on 2026-12-12 (Gemini 4 Neon, Carbon and Hydrogen, the Gemini Pro orchestrators, and Claude Opus
+    5.5 and Sonnet 5.5, each at its effort levels). Your account can list others: run `agy models`, and change
+    the list in `~/.pal/cli_clients/agy.json`. A slug that agy does not know fails with agy's error (exit status
     1); agy does not fall back to another model.
 - `gemini` and `claude` do not take these inputs yet. A call that passes them is rejected, and a config with
   `allowed_models` or `allowed_efforts` for them fails to load.
