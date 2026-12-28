@@ -79,7 +79,7 @@ class TestOpenRouterProvider:
         provider = OpenRouterProvider(api_key="test-key")
 
         # Test alias resolution
-        assert provider._resolve_model_name("opus") == "anthropic/claude-opus-5.5"
+        assert provider._resolve_model_name("opus") == "anthropic/claude-opus-5.6"
         assert provider._resolve_model_name("opus4.5") == "anthropic/claude-opus-4.5"
         assert provider._resolve_model_name("opus4.1") == "anthropic/claude-opus-4.1"
         assert provider._resolve_model_name("sonnet") == "anthropic/claude-sonnet-4.5"
@@ -88,19 +88,19 @@ class TestOpenRouterProvider:
         assert provider._resolve_model_name("o3pro") == "openai/o3-pro"
         assert provider._resolve_model_name("codex-mini") == "openai/gpt-5.1-codex-mini"
         assert provider._resolve_model_name("haiku") == "anthropic/claude-haiku-5.5"
-        assert provider._resolve_model_name("mistral") == "mistralai/mistral-large-4-0"
+        assert provider._resolve_model_name("mistral") == "mistralai/mistral-5-flash"
         assert provider._resolve_model_name("grok") == "x-ai/grok-4.7"
         assert provider._resolve_model_name("codex") == "openai/gpt-5.1-codex"
         assert provider._resolve_model_name("llama") == "meta-llama/llama-4-maverick"
         assert provider._resolve_model_name("qwen") == "qwen/qwen3.8-max-0902"
-        assert provider._resolve_model_name("deepseek") == "deepseek/deepseek-v4.1-flash-1017"
+        assert provider._resolve_model_name("deepseek") == "deepseek/deepseek-v4.1-flash-1214"
         assert provider._resolve_model_name("r1") == "deepseek/deepseek-r1-0528"
 
         # Test case-insensitive
-        assert provider._resolve_model_name("OPUS") == "anthropic/claude-opus-5.5"
+        assert provider._resolve_model_name("OPUS") == "anthropic/claude-opus-5.6"
         assert provider._resolve_model_name("SONNET") == "anthropic/claude-sonnet-4.5"
         assert provider._resolve_model_name("O3") == "openai/o3"
-        assert provider._resolve_model_name("Mistral") == "mistralai/mistral-large-4-0"
+        assert provider._resolve_model_name("Mistral") == "mistralai/mistral-5-flash"
 
         # Test direct model names (should pass through unchanged)
         assert provider._resolve_model_name("anthropic/claude-opus-4.1") == "anthropic/claude-opus-4.1"
@@ -306,11 +306,11 @@ class TestOpenRouterRegistry:
 
         registry = OpenRouterModelRegistry()
 
-        # Test known model (opus alias points to the newest Opus, 5.5)
+        # Test known model (opus alias points to the newest Opus, 5.6)
         caps = registry.get_capabilities("opus")
         assert caps is not None
-        assert caps.model_name == "anthropic/claude-opus-5.5"
-        assert caps.context_window == 1000000  # Opus 5.5 context window
+        assert caps.model_name == "anthropic/claude-opus-5.6"
+        assert caps.context_window == 1000000  # Opus 5.6 context window
 
         # Test using full model name for 4.5
         caps = registry.get_capabilities("anthropic/claude-opus-4.5")
@@ -349,11 +349,13 @@ class TestOpenRouterRegistry:
             assert config is not None
             assert config.model_name == "anthropic/claude-sonnet-4.5"
 
-        # The family alias claude-sonnet and the versioned sonnet-5.5 both reach Claude Sonnet 5.5
-        for alias in ["claude-sonnet", "sonnet-5.5"]:
+        # The family alias claude-sonnet and the versioned sonnet-5.6 both reach Claude Sonnet 5.6
+        for alias in ["claude-sonnet", "sonnet-5.6"]:
             config = registry.resolve(alias)
             assert config is not None
-            assert config.model_name == "anthropic/claude-sonnet-5.5"
+            assert config.model_name == "anthropic/claude-sonnet-5.6"
+        # The versioned sonnet-5.5 still reaches Claude Sonnet 5.5
+        assert registry.resolve("sonnet-5.5").model_name == "anthropic/claude-sonnet-5.5"
 
 
 class TestOpenRouterFunctionality:

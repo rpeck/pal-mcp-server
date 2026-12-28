@@ -39,9 +39,13 @@ class ModelCapabilities:
     # Raw Artificial Analysis Intelligence Index value behind intelligence_score, when measured. The 1-20
     # scale tops out at 20, so several frontier models share it; providers use this only to order a tie.
     aa_index: Optional[float] = None
-    # Raw AA Index value per effort level (low, medium, high, xhigh, max, non-reasoning; "default" for a
+    # Raw AA Index value per effort level (non-reasoning, minimal, low, medium, high, xhigh, max; "default" for a
     # model with a single row). Stored data for scoring at a chosen effort; not read by selection yet.
     aa_index_by_effort: dict[str, int] = field(default_factory=dict)
+    # AA Index version of aa_index and aa_index_by_effort, for example "5.1.1". None means v5.0.1 (or v5.0.2 where
+    # the description says so). The score follows the ladder of this version in docs/model_ranking.md. Stored data
+    # only; selection does not read it.
+    aa_index_version: Optional[str] = None
     description: str = ""
     aliases: list[str] = field(default_factory=list)
     # Aliases that only take effect when DYNAMIC_MODEL_SELECTION is enabled. They override the

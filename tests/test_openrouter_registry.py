@@ -88,15 +88,16 @@ class TestOpenRouterModelRegistry:
 
         # Test various aliases
         test_cases = [
-            ("opus", "anthropic/claude-opus-5.5"),  # opus points to the newest Opus
-            ("OPUS", "anthropic/claude-opus-5.5"),  # Case insensitive
-            ("claude-opus", "anthropic/claude-opus-5.5"),
+            ("opus", "anthropic/claude-opus-5.6"),  # opus points to the newest Opus
+            ("OPUS", "anthropic/claude-opus-5.6"),  # Case insensitive
+            ("claude-opus", "anthropic/claude-opus-5.6"),
+            ("opus-5.5", "anthropic/claude-opus-5.5"),
             ("opus4.5", "anthropic/claude-opus-4.5"),
             ("opus4.1", "anthropic/claude-opus-4.1"),  # 4.1 still accessible
             ("sonnet", "anthropic/claude-sonnet-4.5"),
             ("o3", "openai/o3"),
-            ("deepseek", "deepseek/deepseek-v4.1-flash-1017"),
-            ("mistral", "mistralai/mistral-large-4-0"),
+            ("deepseek", "deepseek/deepseek-v4.1-flash-1214"),
+            ("mistral", "mistralai/mistral-5-flash"),
         ]
 
         for alias, expected_model in test_cases:
@@ -134,10 +135,10 @@ class TestOpenRouterModelRegistry:
         assert config is not None
 
         # Registry now returns ModelCapabilities objects directly
-        # opus alias points to the newest Opus (5.5)
+        # opus alias points to the newest Opus (5.6)
         assert config.provider == ProviderType.OPENROUTER
-        assert config.model_name == "anthropic/claude-opus-5.5"
-        assert config.friendly_name == "OpenRouter (anthropic/claude-opus-5.5)"
+        assert config.model_name == "anthropic/claude-opus-5.6"
+        assert config.friendly_name == "OpenRouter (anthropic/claude-opus-5.6)"
         assert config.context_window == 1000000
         assert config.supports_extended_thinking
 

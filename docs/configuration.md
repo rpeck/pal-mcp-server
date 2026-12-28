@@ -154,20 +154,20 @@ With `DYNAMIC_MODEL_SELECTION` unset, auto-mode uses upstream's selection *algor
 
   Each JSON file documents the allowed fields via its `_README` block and controls model aliases, capability limits, and feature flags (including `allow_code_generation`). Edit these files (or point the matching `*_MODELS_CONFIG_PATH` variable to your own copy) when you want to adjust context windows, enable JSON mode, enable structured code generation, or expose additional aliases without touching Python code.
 
-  The shipped defaults cover these current flagships (October 2026). The [model catalog](model_catalog.md)
+  The shipped defaults cover these current flagships (December 2026). The [model catalog](model_catalog.md)
   lists every measured model with its score, per-effort AA Index values, routes, and aliases.
 
   | Provider | Current flagships | Notable aliases |
   |----------|-------------------|-----------------|
-  | Anthropic | `claude-fable-5-2`, `claude-opus-5-5`, `claude-fable-5-1`, `claude-sonnet-5-5`, `claude-haiku-5-5` | `opus`, `fable`, `sonnet`, `haiku` |
-  | OpenAI | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, plus the GPT-5.x family | `astra`, `sol`, `terra`, `luna` |
-  | Gemini | `gemini-4-carbon` (paid tier only), `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.1-pro-preview` | `carbon`, `argon`, `flash3.8`, `gemini-flash-latest` |
+  | Anthropic | `claude-opus-5-6`, `claude-fable-5-2`, `claude-sonnet-5-6`, `claude-opus-5-5`, `claude-fable-5-1`, `claude-sonnet-5-5`, `claude-haiku-5-5` | `opus`, `fable`, `sonnet`, `haiku` |
+  | OpenAI | `gpt-6.3-astra`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, plus the GPT-5.x family | `astra`, `sol`, `terra`, `luna` |
+  | Gemini | `gemini-4-neon`, `gemini-4-carbon` (paid tier only), `gemini-helium`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.1-pro-preview` | `neon`, `carbon`, `helium`, `hydrogen`, `argon`, `flash3.8`, `gemini-flash-latest` |
   | X.AI | `grok-4.7`, `grok-4` | `grok-4.7`, `grok` |
   | Native open-model APIs | DeepSeek, Qwen, GLM, Kimi, MiniMax, Mistral, NVIDIA, Perplexity | per conf file |
   | OpenRouter | Mirrors of the above, plus Meta Muse, Tencent Hy4, Xiaomi MiMo, StepFun, Cohere and more | `or-*` names; see `conf/openrouter_models.json` |
   | Custom | User-managed entries such as `llama3.2` | Define your own aliases per entry |
 
-  Optional conf fields that this fork adds (`aa_index`, `aa_index_by_effort`, `effort_levels`,
+  Optional conf fields that this fork adds (`aa_index`, `aa_index_by_effort`, `aa_index_version`, `effort_levels`,
   `auto_selectable`, `dynamic_aliases`) are described in [model_ranking.md](model_ranking.md#fields-that-support-the-score).
 
   > **Tip:** Copy the JSON file you need, customise it, and point the corresponding `*_MODELS_CONFIG_PATH` environment variable to your version. This lets you enable or disable capabilities (JSON mode, function calling, temperature support, code generation) without editing Python.

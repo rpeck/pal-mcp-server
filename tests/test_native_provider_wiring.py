@@ -41,7 +41,7 @@ SCORE_PINS = [
     ("moonshot_models.json", "kimi-k3", "moonshotai/kimi-k3"),
     ("minimax_models.json", "MiniMax-M3", "minimax/minimax-m3"),
     ("anthropic_models.json", "claude-fable-5-1", "anthropic/claude-fable-5.1"),
-    ("deepseek_models.json", "deepseek-flash", "deepseek/deepseek-v4.1-flash-1017"),
+    ("deepseek_models.json", "deepseek-flash", "deepseek/deepseek-v4.1-flash-1214"),
     ("nvidia_models.json", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-super-vl"),
     ("qwen_models.json", "qwen3.8-max-0902", "qwen/qwen3.8-max-0902"),
     ("openai_models.json", "gpt-6-astra", "openai/gpt-6-astra"),
@@ -65,6 +65,15 @@ SCORE_PINS = [
     ("tinker_models.json", "thinkingmachines/Inkling-2-Small:peft:262144:serving", "thinkingmachines/inkling-2-small"),
     ("tinker_models.json", "thinkingmachines/Inkling-2-Mini:peft:262144:serving", "thinkingmachines/inkling-2-mini"),
     ("tinker_models.json", "Qwen/Qwen4-35B-A3B:peft:262144:serving", "qwen/qwen4-35b-a3b"),
+    ("anthropic_models.json", "claude-opus-5-6", "anthropic/claude-opus-5.6"),
+    ("anthropic_models.json", "claude-sonnet-5-6", "anthropic/claude-sonnet-5.6"),
+    ("openai_models.json", "gpt-6.3-astra", "openai/gpt-6.3-astra"),
+    ("gemini_models.json", "gemini-helium", "google/gemini-helium"),
+    ("minimax_models.json", "MiniMax-M4", "minimax/minimax-m4"),
+    ("zai_models.json", "glm-5.4", "z-ai/glm-5.4"),
+    ("mistral_models.json", "mistral-5-flash", "mistralai/mistral-5-flash"),
+    ("mistral_models.json", "mistral-5-nano", "mistralai/mistral-5-nano"),
+    ("mistral_models.json", "mistral-large-4", "mistralai/mistral-large-4-0"),
 ]
 
 
@@ -114,6 +123,9 @@ def test_cross_route_score_pinning(conf, native_model, or_model):
     assert native[native_model].get("aa_index_by_effort") == _orm()[or_model].get(
         "aa_index_by_effort"
     ), f"aa_index_by_effort drift: {native_model}"
+    assert native[native_model].get("aa_index_version") == _orm()[or_model].get(
+        "aa_index_version"
+    ), f"aa_index_version drift: {native_model}"
 
 
 @pytest.mark.parametrize("ptype,env_var,conf", NATIVE_VENDORS)
@@ -247,7 +259,9 @@ def test_gpt6_astra_present_both_routes():
     # OpenAI GPT-6 Astra: AA Index v5 55 at high -> score 20.
     native = _models("openai_models.json")
     assert native["gpt-6-astra"]["intelligence_score"] == 20
-    assert "astra" in native["gpt-6-astra"]["aliases"]
+    # The bare "astra" alias moved to GPT-6.3 Astra on 2026-12-27 (newest wins).
+    assert "astra" not in native["gpt-6-astra"]["aliases"]
+    assert "astra" in native["gpt-6.3-astra"]["aliases"]
     # OpenAI's API has no gpt-6-astra-pro model ID: pro is reasoning.mode=pro on GPT-6 Astra.
     assert "gpt-6-astra-pro" not in native
 
@@ -259,26 +273,33 @@ def test_gpt6_astra_present_both_routes():
     assert "astra-pro" in pro["aliases"]
 
 
-def test_deepseek_flash_is_the_api_model_id_and_tracks_the_1017_build():
+def test_deepseek_flash_is_the_api_model_id_and_tracks_the_1214_build():
     # DeepSeek's API serves V4.1 Flash only as "deepseek-flash" (no "deepseek-v4.1-flash" ID), and PAL sends the
     # canonical model_name, so the native entry must be named deepseek-flash. The old name stays as an alias.
     ds = _models("deepseek_models.json")
     flash = ds["deepseek-flash"]
     assert "deepseek-v4.1-flash" not in ds
-    assert {"deepseek", "deepseek-v4.1-flash"} <= set(flash["aliases"])
-    assert flash["intelligence_score"] == 15  # AA v5 29 at high (read 2026-11-10); 15 since the v5.0.1 ladder refit
-    assert flash["aa_index_by_effort"] == {"non-reasoning": 19, "high": 29, "max": 33}
+    assert {"deepseek", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1214"} <= set(flash["aliases"])
+    # Since 2026-12 the API serves the 1214 build as deepseek-flash: AA v5.1.1 37 at high (read 2026-12-27).
+    assert "deepseek-v4.1-flash-1017" not in flash["aliases"]
+    assert flash["intelligence_score"] == 18
+    assert flash["aa_index_by_effort"] == {"high": 37, "max": 40}
+    assert flash["aa_index_version"] == "5.1.1"
     assert flash["supports_images"] is True
     assert "deepseek" not in ds["deepseek-v4-pro"]["aliases"]
     assert "deepseek-flash" not in ds["deepseek-v4-flash"]["aliases"]
     # The retired entries must say so, so nobody treats them as current.
     assert "RETIRED" in ds["deepseek-v4-flash"]["description"]
     assert "RETIRED" in ds["deepseek-v4-flash-vision-exp"]["description"]
+    # The API serves the 1214 build under the retired names too.
+    assert "1214" in ds["deepseek-v4-flash"]["description"]
+    assert "1214" in ds["deepseek-v4-flash-vision-exp"]["description"]
     # DeepSeek kept V4 Pro running past 2026-09-14 instead of rerouting it.
     assert "DEPRECATED" not in ds["deepseek-v4-pro"]["description"]
 
     orm = _orm()
-    assert {"deepseek", "deepseek-flash"} <= set(orm["deepseek/deepseek-v4.1-flash-1017"]["aliases"])
+    assert {"deepseek", "deepseek-flash"} <= set(orm["deepseek/deepseek-v4.1-flash-1214"]["aliases"])
+    assert orm["deepseek/deepseek-v4.1-flash-1017"]["aliases"] == ["deepseek-v4.1-flash-1017"]
     assert orm["deepseek/deepseek-v4.1-flash"]["aliases"] == ["deepseek-v4.1-flash"]
     assert orm["deepseek/deepseek-v4.1-flash"]["intelligence_score"] == 13
 
@@ -365,14 +386,18 @@ def test_mimo_v26_series_complete():
 def test_claude_opus_55_both_routes():
     # Claude Opus 5.5 (2026-09-22) scores 58 at max effort, above Fable 5.1 and GPT-6 Astra (53).
     # The 1-20 scale tops out at 20, so all three share the top score.
+    # The native bare "opus" stays on Opus 5.5 until the native Opus 5.6 route declares effort_levels; on
+    # OpenRouter it moved to Opus 5.6 on 2026-12-27 (newest wins).
     a = _models("anthropic_models.json")
     assert a["claude-opus-5-5"]["intelligence_score"] == 20
     assert "opus" in a["claude-opus-5-5"]["aliases"]
+    assert "opus" not in a["claude-opus-5-6"]["aliases"]
     assert "opus" not in a["claude-opus-5"]["aliases"], "bare 'opus' must move off Opus 5"
 
     orm = _orm()
     assert orm["anthropic/claude-opus-5.5"]["intelligence_score"] == 20
-    assert "opus" in orm["anthropic/claude-opus-5.5"]["aliases"]
+    assert "opus" in orm["anthropic/claude-opus-5.6"]["aliases"]
+    assert "opus" not in orm["anthropic/claude-opus-5.5"]["aliases"]
     # On the OpenRouter route the bare alias used to hang off the legacy Opus 4.5.
     assert "opus" not in orm["anthropic/claude-opus-4.5"]["aliases"]
 
@@ -381,9 +406,12 @@ def test_late_september_releases():
     # Sonnet 5.5 (AA 56), GPT-6.1 Sol (52), Grok 4.7 (46), GPT-6 Luna (37) and Command A+ (13),
     # scored on the v4.3 ladder. Fork-owned bare aliases move directly; the upstream-owned "grok"
     # and OpenRouter "sonnet" aliases move only under DYNAMIC_MODEL_SELECTION.
+    # The native bare "sonnet" stays on Sonnet 5.5 until the native Sonnet 5.6 route declares effort_levels; the
+    # OpenRouter flag-only alias moved to Sonnet 5.6 on 2026-12-27. Grok 4.7 scores 18 on the v5.1.1 ladder.
     a = _models("anthropic_models.json")
     assert a["claude-sonnet-5-5"]["intelligence_score"] == 18
     assert "sonnet" in a["claude-sonnet-5-5"]["aliases"]
+    assert "sonnet" not in a["claude-sonnet-5-6"]["aliases"]
     assert "sonnet" not in a["claude-sonnet-5"]["aliases"]
 
     o = _models("openai_models.json")
@@ -393,12 +421,13 @@ def test_late_september_releases():
     assert "luna" in o["gpt-6-luna"]["aliases"] and "luna" not in o["gpt-5.6-luna"]["aliases"]
 
     x = _models("xai_models.json")
-    assert x["grok-4.7"]["intelligence_score"] == 17
+    assert x["grok-4.7"]["intelligence_score"] == 18
     assert x["grok-4.7"]["dynamic_aliases"] == ["grok"]
     assert "grok" in x["grok-4"]["aliases"], "default 'grok' target stays upstream's grok-4"
 
     orm = _orm()
-    assert orm["anthropic/claude-sonnet-5.5"]["dynamic_aliases"] == ["sonnet"]
+    assert orm["anthropic/claude-sonnet-5.6"]["dynamic_aliases"] == ["sonnet"]
+    assert "dynamic_aliases" not in orm["anthropic/claude-sonnet-5.5"]
     assert "sonnet" in orm["anthropic/claude-sonnet-4.5"]["aliases"]
     assert orm["x-ai/grok-4.7"]["dynamic_aliases"] == ["grok"]
     assert orm["cohere/command-a-plus"]["intelligence_score"] == 6
@@ -416,7 +445,7 @@ def test_gpt61_sol_pro_is_explicit_only():
     assert "PROVISIONAL" in pro["description"]
 
 
-AA_EFFORT_KEYS = {"non-reasoning", "low", "medium", "high", "xhigh", "max", "default"}
+AA_EFFORT_KEYS = {"non-reasoning", "minimal", "low", "medium", "high", "xhigh", "max", "default"}
 
 
 def test_aa_index_by_effort_well_formed():
@@ -441,7 +470,7 @@ def test_aa_index_by_effort_well_formed():
 def test_october_releases():
     # Releases through 2026-10-13, scored on the max-effort ladder (Phase 3 re-scores at high).
     a = _models("anthropic_models.json")
-    assert a["claude-haiku-5-5"]["intelligence_score"] == 16  # AA v5 30 (high)
+    assert a["claude-haiku-5-5"]["intelligence_score"] == 15  # AA v5.1.1 26 (high, read 2026-12-27)
     assert "haiku" in a["claude-haiku-5-5"]["aliases"]
     assert "haiku" not in a["claude-haiku-4-5-20251001"]["aliases"]
 
@@ -451,7 +480,7 @@ def test_october_releases():
 
     orm = _orm()
     expected = {
-        "anthropic/claude-haiku-5.5": 16,
+        "anthropic/claude-haiku-5.5": 15,
         "google/gemini-4-argon": 20,
         "meta/muse-wonder": 18,
         "mistralai/mistral-large-4-0": 15,
@@ -488,8 +517,9 @@ def test_model_catalog_doc_is_current():
     assert not missing, f"regenerate docs/model_catalog.md; missing: {missing}"
 
 
-# AA Index v5.0.1 (at the high-effort anchor) -> intelligence_score. Mirrors the ladder in docs/model_ranking.md.
-AA_LADDER = [
+# AA Index (at the high-effort anchor) -> intelligence_score, one ladder per Index version. Mirrors the ladders in
+# docs/model_ranking.md. An entry without aa_index_version has v5.0.1 (or v5.0.2) values and keeps the v5.0.1 ladder.
+AA_LADDER_V5_0_1 = [
     (49, 20),
     (44, 19),
     (36, 18),
@@ -509,29 +539,223 @@ AA_LADDER = [
     (2, 4),
     (0, 3),
 ]
+AA_LADDER_V5_1_1 = [
+    (45, 20),
+    (40, 19),
+    (33, 18),
+    (29, 17),
+    (27, 16),
+    (23, 15),
+    (22, 14),
+    (19, 13),
+    (16, 12),
+    (14, 11),
+    (12, 10),
+    (10, 9),
+    (8, 8),
+    (7, 7),
+    (5, 6),
+    (3, 5),
+    (2, 4),
+    (0, 3),
+]
+AA_LADDERS = {None: AA_LADDER_V5_0_1, "5.1.1": AA_LADDER_V5_1_1}
 
 
-def _ladder(value):
-    return next(score for floor, score in AA_LADDER if value >= floor)
+def _ladder(value, version=None):
+    return next(score for floor, score in AA_LADDERS[version] if value >= floor)
 
 
 def test_measured_scores_follow_the_high_effort_ladder():
     # Phase 3 of the effort-scoring plan: a measured model's score is ladder(AA at high), or ladder(the
     # single AA row). Without a high row the value is interpolated or estimated, and the description
-    # must say so. aa_index records the anchor value in every case.
+    # must say so. aa_index records the anchor value in every case. The ladder is the one of the entry's
+    # aa_index_version.
     for path in sorted(CONF.glob("*_models.json")):
         for m in json.loads(path.read_text()).get("models", []):
             effort = m.get("aa_index_by_effort")
             if not effort:
                 continue
             name = f"{path.name}:{m['model_name']}"
+            version = m.get("aa_index_version")
+            assert version in AA_LADDERS, f"{name}: unknown aa_index_version {version!r}"
             anchor = effort.get("high", effort.get("default"))
             if anchor is None:
                 desc = m["description"]
                 assert "interpolated" in desc or "ESTIMATE" in desc, f"{name}: anchor not documented"
                 anchor = m["aa_index"]
             assert m.get("aa_index") is not None and abs(m["aa_index"] - anchor) < 1, f"{name}: aa_index != anchor"
-            assert m["intelligence_score"] == _ladder(anchor), f"{name}: score != ladder({anchor})"
+            assert m["intelligence_score"] == _ladder(anchor, version), f"{name}: score != ladder({anchor}, {version})"
+
+
+def test_v5_1_1_entries_use_the_v5_1_1_ladder():
+    # The 2026-12-27 refresh: every entry with aa_index_version 5.1.1 is scored on the v5.1.1 ladder from its
+    # aa_index (the ChatGPT-plan entries carry aa_index without aa_index_by_effort), and its description cites v5.1.1.
+    seen = 0
+    for path in sorted(CONF.glob("*_models.json")):
+        for m in json.loads(path.read_text()).get("models", []):
+            if m.get("aa_index_version") != "5.1.1":
+                continue
+            seen += 1
+            name = f"{path.name}:{m['model_name']}"
+            assert m.get("aa_index") is not None, f"{name}: aa_index_version without aa_index"
+            assert m["intelligence_score"] == _ladder(m["aa_index"], "5.1.1"), f"{name}: score != v5.1.1 ladder"
+            assert "v5.1.1" in m["description"], f"{name}: description must cite Index v5.1.1"
+    assert seen >= 65, f"expected the re-scored and new entries on v5.1.1, found {seen}"
+
+
+# Entries that AA has not measured on Index v5.1.1 (read 2026-12-27): they keep their v5.0.1 (or v5.0.2) values
+# and the v5.0.1 ladder, so they must not carry a version field.
+AA_NOT_RERUN_ON_V5_1_1 = [
+    "anthropic_models.json:claude-fable-5-1",
+    "chatgpt_models.json:chatgpt/gpt-6-astra",
+    "chatgpt_models.json:chatgpt/gpt-6.1-sol",
+    "chatgpt_models.json:chatgpt/gpt-6.2-astra",
+    "deepseek_models.json:deepseek-v4-pro",
+    "gemini_models.json:gemini-3.5-flash-lite",
+    "gemini_models.json:gemini-3.8-flash",
+    "gemini_models.json:gemini-4-argon",
+    "minimax_models.json:MiniMax-M3",
+    "minimax_models.json:MiniMax-M3.1-Flash",
+    "mistral_models.json:mistral-small-2603",
+    "openai_models.json:gpt-6-astra",
+    "openai_models.json:gpt-6.1-sol",
+    "openrouter_models.json:anthropic/claude-fable-5.1",
+    "openrouter_models.json:deepseek/deepseek-v4-pro",
+    "openrouter_models.json:deepseek/deepseek-v4.1-flash-1017",
+    "openrouter_models.json:google/gemini-3.8-flash",
+    "openrouter_models.json:google/gemini-4-argon",
+    "openrouter_models.json:google/gemma-4-31b-it",
+    "openrouter_models.json:meta/muse-ember",
+    "openrouter_models.json:meta/muse-spark-open",
+    "openrouter_models.json:minimax/minimax-m3",
+    "openrouter_models.json:minimax/minimax-m3.1-flash",
+    "openrouter_models.json:mistralai/mistral-small-2603",
+    "openrouter_models.json:nvidia/nemotron-3-ultra-550b-a55b",
+    "openrouter_models.json:openai/gpt-6-astra",
+    "openrouter_models.json:openai/gpt-6.1-sol",
+    "openrouter_models.json:openai/gpt-oss-120b",
+    "openrouter_models.json:qwen/qwen3.8-27b",
+    "openrouter_models.json:qwen/qwen3.8-max-0902",
+    "openrouter_models.json:stepfun/step-5-preview",
+    "openrouter_models.json:thinkingmachines/inkling",
+    "openrouter_models.json:thinkingmachines/inkling-small",
+    "openrouter_models.json:xiaomi/mimo-v2.6-flash",
+    "openrouter_models.json:z-ai/glm-5.3",
+    "qwen_models.json:qwen3.8-max-0902",
+    "zai_models.json:glm-5.3",
+]
+
+
+def test_entries_not_rerun_on_v5_1_1_keep_no_version_field():
+    catalogs = {}
+    for entry in AA_NOT_RERUN_ON_V5_1_1:
+        conf, name = entry.split(":", 1)
+        catalogs.setdefault(conf, _models(conf))
+        m = catalogs[conf][name]
+        assert "aa_index_version" not in m, entry
+        assert m.get("aa_index") is not None, entry
+        assert "has not measured this model on Index v5.1.1" in m["description"], entry
+    # Every other measured entry is on v5.1.1: the two groups cover the catalog.
+    listed = set(AA_NOT_RERUN_ON_V5_1_1)
+    for path in sorted(CONF.glob("*_models.json")):
+        for m in json.loads(path.read_text()).get("models", []):
+            if m.get("aa_index") is not None and "aa_index_version" not in m:
+                assert f"{path.name}:{m['model_name']}" in listed, f"{path.name}:{m['model_name']}: not re-scored"
+
+
+def test_december_27_releases():
+    # Models listed 2026-11-16..12-25: AA Index v5.1.1 values read 2026-12-27, scored on the v5.1.1 ladder.
+    # A route declares effort_levels only after a live call confirms them (2026-12-27 probes).
+    orm = _orm()
+    expected_or = {
+        "anthropic/claude-opus-5.6": 20,  # AA 61 at high
+        "anthropic/claude-sonnet-5.6": 20,  # AA 54 at high
+        "openai/gpt-6.3-astra": 20,  # AA 58 at high
+        "google/gemini-helium": 20,  # AA 50 at high
+        "moonshotai/kimi-k3.2-flash": 19,  # AA max 44, high estimated at 40
+        "minimax/minimax-m4": 19,  # AA low 38, max 43: high interpolated at 40.5
+        "deepseek/deepseek-v4.1-flash-1214": 18,  # AA 37 at high
+        "z-ai/glm-5.4": 17,  # AA low 27, max 37: high interpolated at 32
+        "mistralai/mistral-5-flash": 18,  # AA max 37, high estimated at 33
+        "mistralai/mistral-5-nano": 17,  # AA max 34, high estimated at 30
+        "meta/muse-ember-1.1": 18,  # AA 34 at high
+        "meta/muse-glimmer-1.5": 16,  # AA xhigh 31, high estimated at 28.4
+        "tencent/hy4-flash": 14,  # AA 22, one row
+        "stepfun/step-5": 18,  # AA 37, one row
+    }
+    all_levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+    # OpenRouter: twelve routes refuse "none" (reasoning is mandatory); Hy4 Flash and DeepSeek 1214 accept it.
+    accepts_none = {"tencent/hy4-flash", "deepseek/deepseek-v4.1-flash-1214"}
+    for name, score in expected_or.items():
+        m = orm[name]
+        assert m["intelligence_score"] == score, name
+        assert m["aa_index_version"] == "5.1.1", name
+        assert m["effort_levels"] == (all_levels if name in accepts_none else all_levels[1:]), name
+        assert "Live-tested" in m["description"], name
+        assert m.get("input_price_per_m") is not None, name
+    native = {
+        ("anthropic_models.json", "claude-opus-5-6"): 20,
+        ("anthropic_models.json", "claude-sonnet-5-6"): 20,
+        ("openai_models.json", "gpt-6.3-astra"): 20,
+        ("gemini_models.json", "gemini-helium"): 20,
+        ("minimax_models.json", "MiniMax-M4"): 19,
+        ("zai_models.json", "glm-5.4"): 17,
+        ("mistral_models.json", "mistral-5-flash"): 18,
+        ("mistral_models.json", "mistral-5-nano"): 17,
+    }
+    # Live-tested native routes: OpenAI accepts low to xhigh for GPT-6.3 Astra; Gemini Helium accepts the four
+    # thinking levels. The other native routes have no key on the test machine, so they declare none.
+    native_levels = {
+        "gpt-6.3-astra": ["low", "medium", "high", "xhigh"],
+        "gemini-helium": ["minimal", "low", "medium", "high"],
+    }
+    for (conf, name), score in native.items():
+        m = _models(conf)[name]
+        assert m["intelligence_score"] == score, name
+        assert m["aa_index_version"] == "5.1.1", name
+        assert m.get("effort_levels") == native_levels.get(name), name
+
+    # Bare family aliases follow newest-wins on both routes.
+    a, o, mm, z, mi = (
+        _models(f)
+        for f in (
+            "anthropic_models.json",
+            "openai_models.json",
+            "minimax_models.json",
+            "zai_models.json",
+            "mistral_models.json",
+        )
+    )
+    for catalog, new, old, alias in (
+        (o, "gpt-6.3-astra", "gpt-6-astra", "astra"),
+        (mm, "MiniMax-M4", "MiniMax-M3.1-Flash", "minimax"),
+        (z, "glm-5.4", "glm-5.3", "glm"),
+        (mi, "mistral-5-flash", "mistral-large-4", "mistral"),
+        (orm, "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5", "opus"),
+        (orm, "minimax/minimax-m4", "minimax/minimax-m3.1-flash", "minimax"),
+        (orm, "z-ai/glm-5.4", "z-ai/glm-5.3", "glm"),
+        (orm, "mistralai/mistral-5-flash", "mistralai/mistral-large-4-0", "mistral"),
+        (orm, "deepseek/deepseek-v4.1-flash-1214", "deepseek/deepseek-v4.1-flash-1017", "deepseek"),
+        (orm, "stepfun/step-5", "stepfun/step-5-preview", "step-5"),
+    ):
+        assert alias in catalog[new]["aliases"], (new, alias)
+        assert alias not in catalog[old]["aliases"], (old, alias)
+    # Without effort_levels the Anthropic provider sends a fixed thinking budget and a temperature, which current
+    # Claude models reject. So the native Opus 5.6 and Sonnet 5.6 stay explicit-only, and the native bare opus and
+    # sonnet aliases stay on 5.5, until a live call confirms their effort levels.
+    for new, old, alias in (
+        ("claude-opus-5-6", "claude-opus-5-5", "opus"),
+        ("claude-sonnet-5-6", "claude-sonnet-5-5", "sonnet"),
+    ):
+        assert a[new]["auto_selectable"] is False, new
+        assert alias in a[old]["aliases"] and alias not in a[new]["aliases"], new
+    # Kimi K3.2 Flash has no native route yet, so the bare kimi alias stays on Kimi K3.1 Pro on both routes.
+    assert "kimi" in orm["moonshotai/kimi-k3.1-pro"]["aliases"]
+    assert "kimi" not in orm["moonshotai/kimi-k3.2-flash"]["aliases"]
+    assert "kimi" in _models("moonshot_models.json")["kimi-k3.1-pro"]["aliases"]
+    # AA lists only the final Step 5 now; the preview keeps its v5.0.1 value and says so.
+    assert "only the final Step 5" in orm["stepfun/step-5-preview"]["description"]
 
 
 # ---------------------------------------------------------------------------
@@ -832,8 +1056,8 @@ def test_october_19_additions():
     expected = {
         "deepseek/deepseek-v4.1-flash-1017": 15,  # AA v5 high 29 (high row added after 2026-10-28)
         "meta/muse-spark-open": 13,  # AA v5 xhigh 25, high estimated at 23
-        "reflection/beam-1.0-501b-a23b": 12,  # AA v5 18, one row
-        "nvidia/nemotron-3.5-super-vl": 10,  # AA v5 14, one row
+        "reflection/beam-1.0-501b-a23b": 11,  # AA v5.1.1 15, one row (read 2026-12-27)
+        "nvidia/nemotron-3.5-super-vl": 10,  # AA v5.1.1 13, one row (read 2026-12-27)
         "inception/mercury-3": 12,  # not measured by AA: provisional
     }
     for name, score in expected.items():
@@ -849,7 +1073,9 @@ def test_october_19_additions():
 
     mm = _models("minimax_models.json")
     assert mm["MiniMax-M3.1-Flash"]["intelligence_score"] == 15  # AA v5 29, one row
-    assert "minimax" in mm["MiniMax-M3.1-Flash"]["aliases"]
+    # Since 2026-12-27 the bare "minimax" alias belongs to MiniMax M4 (newest wins).
+    assert "minimax" in mm["MiniMax-M4"]["aliases"]
+    assert "minimax" not in mm["MiniMax-M3.1-Flash"]["aliases"]
     assert "minimax" not in mm["MiniMax-M3"]["aliases"]
 
     # NVIDIA's own NIM API lists Nemotron 3.5 Super VL, so it has a native entry too (score-pinned above).
@@ -863,7 +1089,7 @@ def test_october_26_additions():
     expected = {
         "openai/gpt-6.1-terra": 18,  # AA v5 42 at high
         "openai/gpt-6.1-terra-pro": 18,  # not measured by AA: provisional, pinned to Terra
-        "moonshotai/kimi-k3.1-pro": 19,  # AA v5 46, one row
+        "moonshotai/kimi-k3.1-pro": 18,  # AA v5.1.1 max 43, high estimated at 39 (read 2026-12-27)
         "minimax/minimax-m3.1-flash": 15,  # AA v5 29, one row
     }
     for name, score in expected.items():
@@ -887,7 +1113,8 @@ def test_october_26_additions():
     ):
         assert "kimi" in catalog[new]["aliases"]
         assert "kimi" not in catalog[old]["aliases"]
-    assert "minimax" in orm["minimax/minimax-m3.1-flash"]["aliases"]
+    assert "minimax" in orm["minimax/minimax-m4"]["aliases"]
+    assert "minimax" not in orm["minimax/minimax-m3.1-flash"]["aliases"]
     assert "minimax" not in orm["minimax/minimax-m3"]["aliases"]
 
     # Kimi K3.1 Pro Highspeed: native only, provisional at parity with K3.1 Pro, and explicit-only
@@ -906,7 +1133,8 @@ def test_gemini_4_carbon_is_generally_available():
     g = _models("gemini_models.json")
     carbon = g["gemini-4-carbon"]
     assert carbon["intelligence_score"] == 20
-    assert carbon["aa_index"] == 60 and carbon["aa_index_by_effort"] == {"low": 54, "medium": 58, "high": 60}
+    # AA v5.1.1 values (read 2026-12-27); the benchmark values below are from v5.0.1.
+    assert carbon["aa_index"] == 55 and carbon["aa_index_by_effort"] == {"low": 50, "medium": 54, "high": 55}
     assert "auto_selectable" not in carbon
     # The Gemini API models list (read 2026-11-11) gives output_token_limit 32768 for the native route.
     assert carbon["max_output_tokens"] == 32768
@@ -955,21 +1183,24 @@ def test_november_10_releases():
     # Models released or listed 2026-10-28..11-10: AA values read 2026-11-10, scored on the high-effort ladder.
     a = _models("anthropic_models.json")
     f52 = a["claude-fable-5-2"]
-    assert f52["intelligence_score"] == 20 and f52["aa_index"] == 62
-    assert f52["aa_index_by_effort"] == {"low": 54, "medium": 56, "high": 62, "xhigh": 62, "max": 65}
+    # AA v5.1.1 values (read 2026-12-27).
+    assert f52["intelligence_score"] == 20 and f52["aa_index"] == 58
+    assert f52["aa_index_by_effort"] == {"low": 51, "medium": 54, "high": 58, "xhigh": 59, "max": 62}
     assert "fable" in f52["aliases"] and "fable-5.2" in f52["aliases"]
-    # Fable 5.2 has the highest aa_index of every Claude model at 20, so it wins the Anthropic tie-break.
+    # Fable 5.2 has a higher aa_index than Opus 5.5. Since 2026-12-27 Opus 5.6 (61) has the highest aa_index of
+    # every Claude model at 20, so Opus 5.6 wins the Anthropic tie-break.
     assert f52["aa_index"] > a["claude-opus-5-5"]["aa_index"]
+    assert a["claude-opus-5-6"]["aa_index"] > f52["aa_index"]
 
     orm = _orm()
     assert "fable" in orm["anthropic/claude-fable-5.2"]["aliases"]
     expected = {
-        "anthropic/claude-fable-5.2": 20,  # AA v5 62 at high
-        "google/gemini-4-carbon": 20,  # AA v5 60 at high
+        "anthropic/claude-fable-5.2": 20,  # AA v5.1.1 58 at high
+        "google/gemini-4-carbon": 20,  # AA v5.1.1 55 at high
         "meta/muse-ember": 17,  # AA v5 xhigh 34, high estimated at 32
-        "tencent/hy4": 17,  # AA v5 35, one row
-        "meta/muse-wonder": 18,  # AA v5 high 41, measured now
-        "z-ai/glm-5.3-flash": 15,  # first v5 value: 28
+        "tencent/hy4": 17,  # AA v5.1.1 32, one row (read 2026-12-27)
+        "meta/muse-wonder": 18,  # AA v5.1.1 high 37 (read 2026-12-27)
+        "z-ai/glm-5.3-flash": 14,  # AA v5.1.1 max 26, high estimated at 22 (read 2026-12-27)
         "mistralai/mistral-small-2603": 5,  # first v5 value: 4
         "google/gemma-4-31b-it": 5,  # first v5 value: 4
         "openai/gpt-oss-120b": 5,  # first v5 value: 4 at high

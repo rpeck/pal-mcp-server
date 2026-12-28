@@ -76,12 +76,15 @@ LAB_ORDER = [
     "Inception",
     "Tencent",
 ]
-EFFORT_ORDER = ["non-reasoning", "low", "medium", "high", "xhigh", "max", "default"]
+EFFORT_ORDER = ["non-reasoning", "minimal", "low", "medium", "high", "xhigh", "max", "default"]
+# The AA Index version and leaderboard read date of the current read. A row on another version names it.
+CURRENT_AA_VERSION = "5.1.1"
+CURRENT_AA_READ = "2026-12-27"
 
 
 # Routes whose model IDs differ but serve the same model: native ID -> the OpenRouter ID it matches.
 MERGE_KEYS = {
-    "deepseek-flash": "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek-flash": "deepseek/deepseek-v4.1-flash-1214",
     "nvidia/nemotron-3.5-super-vl-120b-a12b": "nvidia/nemotron-3.5-super-vl",
 }
 
@@ -128,6 +131,13 @@ def fmt_effort(values: dict) -> str:
     return ", ".join(f"{k} {values[k]}" for k in sorted(values, key=EFFORT_ORDER.index))
 
 
+def aa_version_of(m: dict) -> str:
+    """AA Index version of an entry's values: aa_index_version, else v5.0.2 where the description says so, else v5.0.1."""
+    if m.get("aa_index_version"):
+        return m["aa_index_version"]
+    return "5.0.2" if "v5.0.2" in m.get("description", "") else "5.0.1"
+
+
 rows = defaultdict(dict)
 for path in sorted(CONF.glob("*_models.json")):
     conf = path.stem.replace("_models", "")
@@ -153,6 +163,8 @@ for path in sorted(CONF.glob("*_models.json")):
         row.setdefault("names", {})[route] = m["model_name"]
         row["score"] = m["intelligence_score"]
         row["effort"] = m.get("aa_index_by_effort") or row.get("effort")
+        if measured:
+            row["version"] = aa_version_of(m)
         row["explicit_only"] = row.get("explicit_only", False) or explicit_only
         row["provisional"] = row.get("provisional", False) or "PROVISIONAL" in m.get("description", "")
         row["aliases"] = sorted(set(row.get("aliases", [])) | set(m.get("aliases", [])))
@@ -176,8 +188,10 @@ lines = [
     "explicit-only presets. Older and unmeasured entries are in the conf files only.",
     "- **Score:** the 1-20 `intelligence_score` that auto mode ranks by. See [model_ranking.md](model_ranking.md) "
     "for how it is anchored to the AA Index.",
-    "- **AA Index by effort:** the AA Intelligence Index v5.0.1 leaderboard value at each effort level (`aa_index_by_effort`); "
-    "the Qwen4 and Inkling rows (added 2026-12-11) come from v5.0.2. `default` means AA lists one row for the model.",
+    f"- **AA Index by effort:** the AA Intelligence Index v{CURRENT_AA_VERSION} leaderboard value at each effort level "
+    f"(`aa_index_by_effort`, leaderboard read {CURRENT_AA_READ}). AA has not measured some models on this version: their rows "
+    "keep the older values and name the Index version, for example `(v5.0.1)`. Each version has its own score ladder "
+    "(see [model_ranking.md](model_ranking.md)). `default` means AA lists one row for the model.",
     "- **Routes:** `native` is the creator's own API (needs that creator's key); `openrouter` is the "
     "OpenRouter mirror (needs `OPENROUTER_API_KEY`); `tinker` is Thinking Machines' Tinker serving (needs "
     "`TINKER_API_KEY`); `chatgpt` is a ChatGPT plan through the Codex CLI (needs "
@@ -214,6 +228,8 @@ for lab in LAB_ORDER:
         if r["provisional"]:
             notes.append("provisional score")
         effort = fmt_effort(r["effort"]) if r["effort"] else "not measured"
+        if r["effort"] and r.get("version") != CURRENT_AA_VERSION:
+            effort += f" (v{r['version']})"
         lines.append(f"| {title} | {r['score']} | {effort} | {routes} | {aliases} | {', '.join(notes)} |")
     lines.append("")
 
